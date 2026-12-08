@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4a2d7f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recall">
 <title>Recall flashcards</title>
 <meta name="claude:search" content="A spaced-repetition flashcard and MCQ practice app in the style of Anki. Paste cards or multiple-choice questions made in any chat, or generate them from notes, then review what is due each day, take quick quizzes and track accuracy per deck. Decks, a card browser, a seven-day forecast and export to Anki. Purple and pink, like a stained slide.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,7 +37,9 @@ label{display:block;font-weight:600;font-size:14px}label>input,label>textarea,la
 </style></head><body>
 
 <style>
-header{background:var(--band);color:#fff}
+header{background:var(--band);color:#fff;padding-top:env(safe-area-inset-top)}
+header .wrap,main.wrap{padding-left:max(4vw,16px,env(safe-area-inset-left));padding-right:max(4vw,16px,env(safe-area-inset-right))}
+.hr{display:flex;align-items:center;gap:10px}#inst{background:#ff79a4;color:#24173d;border:0}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
 .logo{font-weight:700;font-size:21px;display:flex;gap:12px;align-items:center}
 .logo i{width:24px;height:17px;border-radius:4px;background:#ff79a4;box-shadow:5px -5px 0 #ffffff40}
@@ -38,7 +48,7 @@ nav a{flex:none;color:#ffffffcc;text-decoration:none;padding:10px 14px;border-ra
 nav a[aria-current]{background:var(--bg);color:var(--ink)}
 #sync{font-size:13px;color:#ffffffb8;white-space:nowrap}
 </style>
-<header><div class="wrap"><div class="top"><div class="logo"><i></i>Recall</div><span id="sync">This device</span></div>
+<header><div class="wrap"><div class="top"><div class="logo"><i></i>Recall</div><span class="hr"><span id="sync">This device</span><button class="btn sm" id="inst" hidden>Install app</button></span></div>
 <nav><a href="#today">Today</a><a href="#decks">Flashcards</a><a href="#mcq">MCQs</a><a href="#add">Add</a><a href="#browse">Browse</a></nav></div></header>
 
 <style>
@@ -67,6 +77,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 </style>
 <main class="wrap">
 <section id="v-today" class="view">
+ <div id="ios" class="note" hidden><span>Install Recall: tap <b>Share</b> <span aria-hidden="true">⎋</span> then <b>Add to Home Screen</b>.</span><button class="btn sm" id="iosX">Got it</button></div>
  <div id="mig" class="note" hidden><span id="migT"></span><span><button class="btn sm p" id="migGo">Move them</button> <button class="btn sm" id="migNo">Not now</button></span></div>
  <div class="hero">
   <div class="stack" aria-hidden="true"><div class="c3"></div><div class="c2"></div><div class="c1"><b id="dueN">0</b><small>due today</small></div></div>
@@ -4004,6 +4015,15 @@ function maybeImport(){if(packDone)return;packDone=true;const el=document.getEle
  const have=cards().filter(c=>c.deck.startsWith('Harrison Respi::')).length;
  if(have<total){addNotes(ns)}else{try{localStorage.setItem('recall-pack-harrison','1')}catch(e){}}}
 render();
+
+{let dp=null;const st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false});
+ $('#inst').onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(e){}dp=null;$('#inst').hidden=true};
+ addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('Recall installed')});
+ let seen=false;try{seen=!!localStorage.getItem('recall-ios-hint')}catch(e){}
+ if(!st&&!seen&&/iphone|ipad|ipod/i.test(navigator.userAgent+(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform)?' ipad':''))&&typeof claude==='undefined')$('#ios').hidden=false;
+ $('#iosX').onclick=()=>{$('#ios').hidden=true;try{localStorage.setItem('recall-ios-hint','1')}catch(e){}}}
 
 (async()=>{try{const sm=await claude.use('sample');if(!sm)return;$('#genB').hidden=false;
  $('#gen').onclick=async()=>{const notes=$('#notes').value.trim();if(!notes)return toast('Paste some notes first');const b=$('#gen');b.disabled=true;$('#gS').textContent='Writing…';const n=$('#gN').value,dk=$('#gDeck').value.trim()||'Inbox',one=s=>String(s??'').replace(/\n+/g,' ').trim();

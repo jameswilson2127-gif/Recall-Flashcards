@@ -36,3 +36,12 @@ E: t(15;17) forms PML-RARA.
 
 - **In Claude** (published artifact): cards sync to your Claude account, and "Make from notes" and file export work.
 - **Anywhere else** (opened locally or on GitHub Pages): it runs in device-only mode. Cards are saved in that browser's local storage, and the Claude-only features are hidden.
+
+## Install as an app
+
+Recall is a Progressive Web App. Open the GitHub Pages address, then:
+
+- **Android / Chrome / Edge:** tap **Install app** in the header, or use the browser menu → *Install app*.
+- **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**.
+
+Once installed, it opens full screen with its own icon and works offline. When app files change, bump `VERSION` in `sw.js` so installed copies update.
