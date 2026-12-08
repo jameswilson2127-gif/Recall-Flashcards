@@ -4037,7 +4037,7 @@ ${notes}`,{modelTier:'default'});
   catch(e){$('#gS').textContent=e&&e.code==='rate_limited'?'Busy right now, try again in a minute.':e&&e.code==='not_granted'?'Claude access was not allowed.':'Could not write them. Try again.'}
   b.disabled=false}}catch(e){}})();
 
-(async()=>{try{const db=await claude.use('db');if(!db){$('#sync').textContent='Saved on this device';maybeImport();return}
+(async()=>{if(typeof claude==='undefined'||!claude.use){$('#sync').textContent='Saved on this device';maybeImport();return}try{const db=await claude.use('db');if(!db){$('#sync').textContent='Saved on this device';maybeImport();return}
  const u=await claude.use('user');const id=u&&await u.id();if(!id)return;
  col=db.collection('data/users/'+id);mdoc=db.collection('data/users/'+id+'/lists/meta').doc('m');$('#sync').textContent='Connecting…';
  const tm=setTimeout(()=>{if(mode!=='cloud')$('#sync').textContent='Offline · this device'},10000);
