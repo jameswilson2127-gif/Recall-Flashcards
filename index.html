@@ -1,0 +1,4054 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recall flashcards</title>
+<meta name="claude:search" content="A spaced-repetition flashcard and MCQ practice app in the style of Anki. Paste cards or multiple-choice questions made in any chat, or generate them from notes, then review what is due each day, take quick quizzes and track accuracy per deck. Decks, a card browser, a seven-day forecast and export to Anki. Purple and pink, like a stained slide.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical study tool; few words, quick taps between ward rounds.
+IDEA: a stack of index cards stained like an H&E slide: hematoxylin purple, eosin pink.
+PICTURE: today's stack of due cards with the count on the top card; in study, one large card.
+COLOUR and TYPE: white or deep night ground; hematoxylin purple leads, eosin pink accent; Instrument Sans.
+LAYOUT: purple header band with tabs, one column up to 760px, answer buttons pinned at the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120e19);--ink:light-dark(#1b1624,#eee9f5);--mute:light-dark(#686078,#a69dba);--hem:light-dark(#4a2d7f,#b8a1ec);--on:light-dark(#fff,#120e19);--band:light-dark(#4a2d7f,#24173d);--eos:light-dark(#d9386f,#ff79a4);--soft:light-dark(#f5f1fa,#1c1627);--line:light-dark(#e3dbee,#31284a);--card:light-dark(#fff,#1a1424)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.p{background:var(--hem);color:var(--on);border-color:transparent}.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+:focus-visible{outline:3px solid var(--eos);outline-offset:2px}
+input,textarea,select{font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+label{display:block;font-weight:600;font-size:14px}label>input,label>textarea,label>select{margin-top:6px;font-weight:400}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+.mute{color:var(--mute)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--band);color:#fff}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px}
+.logo{font-weight:700;font-size:21px;display:flex;gap:12px;align-items:center}
+.logo i{width:24px;height:17px;border-radius:4px;background:#ff79a4;box-shadow:5px -5px 0 #ffffff40}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:#ffffffcc;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;font-size:15px}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+#sync{font-size:13px;color:#ffffffb8;white-space:nowrap}
+</style>
+<header><div class="wrap"><div class="top"><div class="logo"><i></i>Recall</div><span id="sync">This device</span></div>
+<nav><a href="#today">Today</a><a href="#decks">Flashcards</a><a href="#mcq">MCQs</a><a href="#add">Add</a><a href="#browse">Browse</a></nav></div></header>
+
+<style>
+.view{padding-bottom:64px}
+.note{margin-top:20px;padding:14px 16px;border-radius:14px;background:var(--soft);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:center;padding:28px 0 8px}
+.stack{position:relative;height:260px}
+.stack>div{position:absolute;inset:22px 26px 12px;border-radius:18px;border:1px solid var(--line);box-shadow:0 14px 30px -14px #4a2d7f66}
+.c3{transform:rotate(-7deg) translate(-8px,6px);background:var(--soft)}
+.c2{transform:rotate(4deg) translate(6px,2px);background:light-dark(#fbe6ee,#2a1726)}
+.c1{display:flex;flex-direction:column;justify-content:center;align-items:center;background:repeating-linear-gradient(var(--card) 0 31px,var(--line) 31px 32px)}
+.c1::before{content:"";position:absolute;left:0;right:0;top:0;height:44px;background:var(--card);border-bottom:2px solid var(--eos);border-radius:18px 18px 0 0}
+.c1 b{position:relative;font-size:clamp(64px,13vw,96px);line-height:1;color:var(--hem);background:var(--card);padding:0 10px}
+.c1 small{position:relative;background:var(--card);padding:2px 8px;color:var(--mute);font-weight:600}
+.hinfo h1{font-size:clamp(30px,5vw,44px)}.hinfo p{margin:10px 0}
+.big{min-height:54px;padding:0 28px;font-size:17px;margin-top:6px}
+.sh{font-size:20px;margin:36px 0 14px}
+.mline{margin-top:22px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.fc{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end}
+.fc div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:var(--mute)}
+.fc i{display:block;width:100%;max-width:46px;background:var(--hem);border-radius:6px 6px 2px 2px;min-height:3px}
+.fc div:first-child i{background:var(--eos)}.fc b{color:var(--ink);font-size:14px}
+.bars{height:110px;display:flex;align-items:end;width:100%;justify-content:center}
+.row2{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-top:28px}.row2 label{width:180px}
+@media(max-width:600px){.hero{grid-template-columns:1fr;padding-top:12px}.stack{height:220px}}
+</style>
+<main class="wrap">
+<section id="v-today" class="view">
+ <div id="mig" class="note" hidden><span id="migT"></span><span><button class="btn sm p" id="migGo">Move them</button> <button class="btn sm" id="migNo">Not now</button></span></div>
+ <div class="hero">
+  <div class="stack" aria-hidden="true"><div class="c3"></div><div class="c2"></div><div class="c1"><b id="dueN">0</b><small>due today</small></div></div>
+  <div class="hinfo"><h1 id="tTitle">No cards yet</h1><p id="tSplit" class="mute"></p>
+   <button class="btn p big" id="go">Start review</button> <button class="btn big" id="seed" hidden>Try sample cards</button>
+   <p id="streak" class="mute"></p></div>
+ </div>
+ <div class="mline" id="tM" hidden><span id="tMt"></span><a class="btn sm p" href="#mcq" style="display:inline-flex;align-items:center;text-decoration:none">Go to MCQs</a></div>
+ <h2 class="sh">Next 7 days</h2><div id="fc" class="fc"></div>
+ <p class="mute" style="font-size:13px">Flashcards and MCQs together.</p>
+</section>
+
+<style>
+.dl{margin-top:24px;border-top:1px solid var(--line)}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.dn{font-weight:600;overflow-wrap:anywhere}.dn small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.ct{display:flex;gap:10px;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.ct .n{color:var(--hem)}.ct .l{color:var(--eos)}.ct .d{font-weight:700}
+.legend{font-size:13px;margin-top:20px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+@media(max-width:520px){.dr{grid-template-columns:minmax(0,1fr) auto}.dr>span:last-child{grid-column:1/-1}}
+</style>
+<section id="v-decks" class="view" hidden>
+ <h1 class="sh" style="font-size:32px;margin-top:28px">Flashcard decks</h1>
+ <p class="legend mute">Counts: <span style="color:var(--hem)">new</span> · <span style="color:var(--eos)">learning</span> · <b style="color:var(--ink)">due</b>. Use “::” in a deck name for sub-decks.</p>
+ <div id="deckList" class="dl"></div>
+ <div class="acts"><button class="btn p" id="stAll">Study all decks</button><button class="btn" id="exp">Export to Anki</button></div>
+</section>
+
+<style>
+.mhero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.stat{padding:16px;border-radius:16px;background:var(--soft)}
+.stat b{display:block;font-size:clamp(30px,6vw,42px);line-height:1;color:var(--hem);font-variant-numeric:tabular-nums}.stat span{font-size:14px;color:var(--mute)}
+.stat.e b{color:var(--eos)}
+.acc{font-size:13px;color:var(--mute)}.acc i{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-right:6px;overflow:hidden}.acc i s{display:block;height:100%;background:var(--hem)}
+</style>
+<section id="v-mcq" class="view" hidden>
+ <h1 class="sh" style="font-size:32px;margin-top:28px">MCQs</h1>
+ <div class="mhero"><div class="stat e"><b id="mDue">0</b><span>due today</span></div><div class="stat"><b id="mAcc">–</b><span>accuracy</span></div><div class="stat"><b id="mTot">0</b><span>questions</span></div></div>
+ <div class="acts"><button class="btn p big" id="mGo">Practise due MCQs</button><label style="display:flex;gap:8px;align-items:center;font-weight:600">Quick quiz<select id="mQn" style="width:auto;margin:0"><option>10</option><option selected>20</option><option>40</option></select></label><button class="btn big" id="mQz">Start quiz</button></div>
+ <p class="mute" style="font-size:14px">Practice uses spaced repetition: a wrong answer comes back in 10 minutes, a right one in days. A quick quiz picks random questions, scores you, and leaves the schedule alone.</p>
+ <div id="mList" class="dl"></div>
+</section>
+
+<style>
+.blk{margin-top:28px;padding:20px;border:1px solid var(--line);border-radius:18px}
+.blk h2{font-size:21px;margin-bottom:6px}.blk p{margin:4px 0 14px}
+.blk textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+pre.pr{white-space:pre-wrap;background:var(--soft);padding:14px;border-radius:12px;font-size:13px;margin:10px 0}
+#pv{margin:12px 0;font-size:14px}#pv li{margin:3px 0;overflow-wrap:anywhere}
+details summary{cursor:pointer;font-weight:600;min-height:32px;margin-top:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:6px}
+.seg button{min-height:40px;padding:0 16px;border:0;background:var(--card);cursor:pointer;font-weight:600}.seg button[aria-pressed=true]{background:var(--hem);color:var(--on)}
+@media(max-width:600px){.g2{grid-template-columns:1fr}}
+</style>
+<section id="v-add" class="view" hidden>
+ <div class="blk">
+  <h2>Paste from any project</h2>
+  <p class="mute">Copy a prompt, send it in any Claude project after a lesson, and paste the reply here. Flashcards and MCQs can be mixed in one paste.</p>
+  <button class="btn sm p" id="cpP">Copy flashcard prompt</button> <button class="btn sm p" id="cpM">Copy MCQ prompt</button>
+  <details><summary>See the prompts</summary><pre class="pr" id="ptxt"></pre><pre class="pr" id="mtxt"></pre></details>
+  <label style="margin-top:12px">Cards or questions<textarea id="paste" placeholder="# deck: Hematology::Leukemia&#10;Q: question&#10;A: answer&#10;&#10;M: MCQ stem&#10;a) …&#10;b) …&#10;Ans: b&#10;E: explanation"></textarea></label>
+  <div class="g2"><label>Deck if none is given<input id="pDeck" list="dlist" placeholder="Inbox"></label></div>
+  <div id="pv" class="mute"></div>
+  <button class="btn p" id="addP" disabled>Add</button>
+ </div>
+ <div class="blk" id="genB" hidden>
+  <h2>Make from notes</h2>
+  <p class="mute">Paste notes or a summary; Claude writes them into the box above for you to check.</p>
+  <div class="seg" role="group" aria-label="What to make"><button id="gtF" aria-pressed="true">Flashcards</button><button id="gtM" aria-pressed="false">MCQs</button></div>
+  <label style="margin-top:12px">Notes<textarea id="notes" placeholder="Paste a page of notes"></textarea></label>
+  <div class="g2"><label>Deck<input id="gDeck" list="dlist" placeholder="Subject::Topic"></label><label>About how many<select id="gN"><option>10</option><option selected>20</option><option>30</option><option>40</option></select></label></div>
+  <p></p><button class="btn p" id="gen">Write them</button> <span id="gS" class="mute"></span>
+ </div>
+ <div class="blk">
+  <h2>Add one flashcard</h2>
+  <label>Front<textarea id="qF" style="min-height:70px" placeholder="Question, or a sentence with {{c1::cloze}}"></textarea></label>
+  <label style="margin-top:12px">Back<textarea id="qB" style="min-height:70px"></textarea></label>
+  <div class="g2"><label>Deck<input id="qD" list="dlist" placeholder="Inbox"></label><label>Tags<input id="qT" placeholder="space separated"></label></div>
+  <p></p><button class="btn p" id="qAdd">Add card</button>
+ </div>
+ <datalist id="dlist"></datalist>
+</section>
+
+<style>
+.br{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 4px;cursor:pointer;min-height:44px}
+.br b{display:block;font-weight:500;overflow-wrap:anywhere}.br span{font-size:13px;color:var(--mute)}
+.br:hover{background:var(--soft)}
+.g3{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr);gap:10px;margin-top:28px}
+@media(max-width:600px){.g3{grid-template-columns:1fr 1fr}.g3 input{grid-column:1/-1}}
+</style>
+<section id="v-browse" class="view" hidden>
+ <div class="g3"><input id="q" type="search" placeholder="Search"><select id="qd"><option value="">All decks</option></select><select id="qk"><option value="">All types</option><option value="fc">Flashcards</option><option value="mcq">MCQs</option></select></div>
+ <p id="bc" class="mute" style="font-size:14px"></p><div id="bl"></div>
+</section>
+
+<style>
+#v-study{padding-top:16px}
+.sbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sbar .ct{font-size:15px;gap:16px}.sbar .ct span{display:flex;flex-direction:column;align-items:center;line-height:1.1}.sbar .ct small{font-size:11px;font-weight:500;color:var(--mute)}
+.fcard{margin-top:14px;min-height:300px;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:26px 22px;font-size:clamp(19px,3vw,22px);line-height:1.5;box-shadow:0 18px 40px -26px #4a2d7f88;overflow-wrap:anywhere}
+.fcard.m{min-height:0;font-size:clamp(18px,2.6vw,20px)}
+.fcard .dk{font-size:13px;color:var(--mute);margin-bottom:14px;display:block}
+.fcard hr{border:0;border-top:2px dashed var(--line);margin:20px 0}
+.fcard mark{background:light-dark(#fbe0ea,#4d2036);color:inherit;padding:0 4px;border-radius:4px;font-weight:600}
+.cz{color:var(--hem);font-weight:700}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-top:10px;font-size:17px;cursor:pointer;min-height:52px;overflow-wrap:anywhere}
+.opt .L{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:700;font-size:14px}
+.opt:disabled{cursor:default;color:inherit}
+.opt.ok{border-color:var(--hem);background:light-dark(#efe8fa,#2a2040)}.opt.ok .L{background:var(--hem);color:var(--on)}
+.opt.bad{border-color:var(--eos);background:light-dark(#fde8ef,#3a1826)}.opt.bad .L{background:var(--eos);color:#fff}
+.opt em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap}
+.exp{margin-top:16px;padding:16px;border-radius:14px;background:var(--soft);font-size:16px}.exp b{display:block;margin-bottom:4px}
+.grades{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 28%)}
+.grades.g3c{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grades button{min-height:62px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.grades small{font-weight:500;color:var(--mute);font-size:13px}
+.grades .a{color:var(--eos)}.grades .g{background:var(--hem);color:var(--on);border-color:transparent}.grades .g small{color:inherit;opacity:.8}
+.grades .rv{grid-column:1/-1}
+.done{text-align:center;padding:60px 0}.done h1{font-size:36px;margin-bottom:10px}
+</style>
+<section id="v-study" class="view" hidden>
+ <div class="sbar"><button class="btn sm" id="sBack">← Done</button><span class="ct" id="sCt"></span><button class="btn sm" id="sUndo" disabled>Undo</button></div>
+ <div id="sBody"></div>
+</section>
+</main>
+
+<style>
+.mb{position:fixed;inset:0;background:#0007;display:grid;place-items:center;padding:16px;z-index:9}
+.md{background:var(--bg);border-radius:18px;padding:22px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.md h2{font-size:22px;margin-bottom:12px}.md label{margin-top:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:600;z-index:10;max-width:90vw}
+</style>
+<div id="modal" class="mb" hidden><div class="md" role="dialog" aria-modal="true" id="md"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script type="text/plain" id="pack-harrison">
+# deck: Harrison Respi::284 Approach to Respiratory Disease
+
+C: Most respiratory diseases present with cough and/or dyspnea and fall into three physiologic categories: {{c1::obstructive}}, {{c2::restrictive}} and {{c3::vascular}}.
+T: ch284
+
+Q: Which is the most common category of respiratory pathophysiology?
+A: Obstructive (airway diseases: asthma, COPD, bronchiectasis, bronchiolitis)
+T: ch284
+
+C: Restrictive pathophysiology arises from three groups: {{c1::parenchymal lung disease}} (e.g. IPF, asbestosis, DIP, sarcoidosis), {{c2::neuromuscular weakness}} (e.g. ALS, GBS, myasthenia) and {{c3::chest wall/pleural disease}} (e.g. kyphoscoliosis, ankylosing spondylitis, chronic effusion).
+T: ch284
+
+Q: Three examples of pulmonary vascular disease listed in Harrison's categories of respiratory disease?
+A: Pulmonary embolism, pulmonary arterial hypertension, pulmonary veno-occlusive disease (also vasculitis)
+T: ch284
+
+Q: How do patients with obstructive lung disease vs CHF typically describe their dyspnea?
+A: Obstructive: "chest tightness" / "can't get a deep breath". CHF: "air hunger" / sense of suffocation
+T: ch284
+
+Q: Typical tempo of dyspnea in COPD and IPF vs asthma?
+A: COPD/IPF: gradual progressive exertional dyspnea punctuated by acute exacerbations. Asthma: usually no daily symptoms; intermittent trigger-related episodes
+T: ch284
+
+C: Acute dyspnea causes: acute airway narrowing (e.g. {{c1::laryngeal edema, bronchospasm, mucus plugging}}), acute hypoxemia (e.g. {{c2::pulmonary edema, pneumonia, PE}}), or sudden change in work of breathing (e.g. {{c3::pneumothorax}}).
+T: ch284
+
+C: Chronic cough is defined as cough persisting for more than {{c1::8 weeks}}.
+T: ch284
+
+Q: Common causes of chronic cough?
+A: Asthma, COPD, chronic bronchiectasis, GERD, postnasal drip; ILD (e.g. IPF) gives persistent dry cough; also cardiac, GI and psychogenic causes
+T: ch284
+
+Q: Smoking-associated parenchymal lung diseases named in the approach chapter?
+A: Desquamative interstitial pneumonitis (DIP) and pulmonary Langerhans cell histiocytosis
+T: ch284
+
+Q: What does EVALI stand for?
+A: E-cigarette or vaping use-associated lung injury (acute/subacute lung injury)
+T: ch284
+
+Q: On percussion, how do you distinguish pleural effusion from pneumothorax when breath sounds are reduced?
+A: Effusion: dull. Pneumothorax: hyper-resonant
+T: ch284
+
+Q: Tactile fremitus over consolidation vs pleural effusion?
+A: Consolidation: increased fremitus. Effusion: decreased fremitus
+T: ch284
+
+Q: Polyphonic vs monophonic wheeze — significance?
+A: Polyphonic = many airway sizes (e.g. asthma). Monophonic = single airway size (e.g. bronchogenic carcinoma, focal obstruction)
+T: ch284
+
+Q: Besides asthma, what can cause diffuse wheeze?
+A: Peribronchial edema in congestive heart failure ("cardiac asthma") or any process narrowing small airways
+T: ch284
+
+Q: What is stridor and what does it indicate?
+A: High-pitched, focal inspiratory wheeze heard over the neck = upper airway obstruction
+T: ch284
+
+Q: Acute vs chronic rhonchi — what do they suggest?
+A: Acute: viral/bacterial bronchitis. Chronic: bronchiectasis or COPD
+T: ch284
+
+Q: How do crackles of IPF sound?
+A: Like Velcro being ripped apart (fine, "Velcro" crackles)
+T: ch284
+
+Q: Is the "wet vs dry crackles" distinction reliable for diagnosis?
+A: No — not shown to reliably differentiate etiologies
+T: ch284
+
+Q: How does egophony help distinguish alveolar-fluid crackles from fibrotic crackles?
+A: Egophony ("EEE" heard as "AH") is present over consolidation (pneumonia) but not in IPF
+T: ch284
+
+Q: Two other auscultatory signs of alveolar filling/consolidation besides egophony?
+A: Increased whispered pectoriloquy and bronchial breath sounds where vesicular sounds are expected
+T: ch284
+
+Q: Typical breath sounds in emphysema?
+A: Quiet chest with diffusely decreased breath sounds
+T: ch284
+
+Q: Symmetric vs asymmetric pedal edema in a respiratory patient?
+A: Symmetric: cor pulmonale. Asymmetric: DVT (possible associated PE)
+T: ch284
+
+Q: Why is pulsus paradoxus ominous in obstructive lung disease?
+A: Reflects very negative pleural pressures needed for ventilation → impending respiratory failure
+T: ch284
+
+C: Cyanosis appears when deoxygenated hemoglobin exceeds {{c1::5 g/dL}}.
+T: ch284
+
+Q: Lung diseases associated with clubbing (per approach chapter)?
+A: Cystic fibrosis, IPF, lung cancer
+T: ch284
+
+Q: What sign indicates severe impairment and need for expedited evaluation on inspection?
+A: Inability to complete a sentence in conversation
+T: ch284
+
+C: Airflow obstruction is diagnosed by a reduced {{c1::FEV1/FVC}}, often defined as less than {{c2::70%}}.
+T: ch284 PFT
+
+Q: Flow-volume loop plateau of inspiratory vs expiratory limb — site of large-airway obstruction?
+A: Inspiratory plateau: extrathoracic. Expiratory plateau: intrathoracic
+T: ch284 PFT
+
+C: Restrictive pathophysiology is defined by TLC below {{c1::80%}} of predicted.
+T: ch284 PFT
+
+Q: Next tests after spirometry shows symmetric reduction of FEV1 and FVC?
+A: Lung volumes and DLCO
+T: ch284 PFT
+
+Q: Restriction with reduced DLCO suggests? Restriction with normal DLCO prompts which test?
+A: Reduced DLCO → parenchymal (interstitial) disease. Normal DLCO → maximal inspiratory/expiratory pressures to look for neuromuscular weakness
+T: ch284 PFT
+
+Q: Normal spirometry, normal lung volumes and low DLCO should prompt evaluation for?
+A: Pulmonary vascular disease
+T: ch284 PFT
+
+Q: What does an increased A–a gradient at rest indicate?
+A: V/Q mismatch or shunt physiology
+T: ch284 ABG
+
+Q: First-line chest imaging and what ultrasound rapidly detects?
+A: Chest ultrasound or PA + lateral CXR; ultrasound rapidly diagnoses pneumothorax, pleural effusion and consolidation
+T: ch284 imaging
+
+Q: Which respiratory diseases often have a normal chest radiograph?
+A: Airway diseases and pulmonary vascular diseases
+T: ch284 imaging
+
+Q: Role of PET coupled with CT in chest lesions?
+A: Assesses metabolic activity — helps differentiate malignancy from scar
+T: ch284 imaging
+
+
+# deck: Harrison Respi::285 Disturbances of Respiratory Function
+
+C: The alveolar surface area for gas exchange is typically about {{c1::70 m²}}, packed into a thoracic volume of about {{c2::7 L}}.
+T: ch285
+
+C: For mechanics, the respiratory system is viewed as three components: the {{c1::lung (with airways)}}, the {{c2::neuromuscular system}} and the {{c3::chest wall}}.
+T: ch285
+
+Q: In respiratory mechanics, are the abdomen and an enlarged heart part of the lung or chest wall?
+A: Chest wall (everything that is not lung or active neuromuscular system)
+T: ch285
+
+Q: Two causes of lung elastic recoil?
+A: Surface tension at the air–liquid interface of alveoli and elastic recoil of lung tissue
+T: ch285
+
+Q: Why does some air remain in normal lungs at zero inflation pressure?
+A: Small airways lose radial tethering on deflation and close, trapping gas (exaggerated with age and obstructive disease)
+T: ch285
+
+Q: Define functional residual capacity (FRC).
+A: Passive resting volume where outward chest wall recoil exactly balances inward lung recoil (transrespiratory pressure = 0)
+T: ch285
+
+C: Pleural pressure at FRC is typically about {{c1::−5 cmH2O}}.
+T: ch285
+
+Q: Shape of the pressure–volume curve of the passive respiratory system and where each stiffness comes from?
+A: Sigmoid: stiff at high volumes (lung), stiff at low volumes (chest wall or airway closure), compliant in mid-range where tidal breathing occurs
+T: ch285
+
+Q: What determines TLC and RV?
+A: TLC: lung stiffness (limit of lung inflation). RV: chest wall stiffness or airway closure
+T: ch285
+
+Q: Why does vital capacity give little information about intrinsic respiratory system properties?
+A: VC = TLC − RV, the difference between two unrelated stiffness extremes; better to look at TLC and RV separately
+T: ch285
+
+C: Normal airway resistance (Raw) is less than {{c1::2 cmH2O/L/s}}.
+T: ch285
+
+Q: What is dynamic airflow limitation?
+A: During forced exhalation, gas acceleration lowers intraluminal pressure (Bernoulli effect), compressing collapsible airways so extra effort gives no extra flow
+T: ch285
+
+Q: Why is air velocity higher in central than peripheral airways?
+A: Summed cross-sectional area is much larger peripherally; flow is constant, so velocity is greatest centrally
+T: ch285
+
+C: Maximal expiratory flow depends on gas {{c1::density}}, airway cross-section and distensibility, lung {{c2::elastic recoil pressure}}, and frictional pressure loss to the flow-limiting site.
+T: ch285
+
+Q: Maximal expiratory flow relative to lung volume in pulmonary fibrosis vs emphysema?
+A: Fibrosis: increased (higher recoil). Emphysema: decreased (loss of recoil is a principal mechanism)
+T: ch285
+
+Q: Why does diffuse airway disease rarely cause inspiratory flow limitation?
+A: More negative pleural pressure in inspiration raises transmural pressure and expands intrathoracic airways
+T: ch285
+
+Q: What can produce inspiratory airflow limitation?
+A: Extrathoracic airway narrowing, e.g. tracheal adenoma or post-tracheostomy stricture
+T: ch285
+
+Q: How is a modest increase in ventilation most efficiently achieved?
+A: Increase tidal volume rather than respiratory rate (normal response to low-level exercise)
+T: ch285
+
+Q: What is dynamic hyperinflation and why do patients feel they cannot inhale?
+A: Slow expiratory flow prevents complete exhalation, so operating FRC rises (toward TLC) where the system is stiff; elastic work of each breath rises though the root problem is expiratory
+T: ch285
+
+Q: Define anatomic dead space.
+A: Volume of conducting airways that must be inspired before fresh gas reaches alveoli
+T: ch285
+
+C: Alveolar ventilation = ({{c1::VT − VD}}) × {{c2::respiratory rate}}.
+T: ch285 formula
+
+Q: What reflects the adequacy of alveolar ventilation?
+A: PaCO2 (normal ~40 mmHg): low = alveolar hyperventilation; high = alveolar hypoventilation
+T: ch285
+
+C: Alveolar gas equation: PAO2 = {{c1::FiO2 × (Pbar − PH2O)}} − {{c2::PaCO2/R}}.
+T: ch285 formula
+
+C: Water vapor pressure at 37°C is {{c1::47 mmHg}}; the respiratory quotient on a typical diet is about {{c2::0.85}}.
+T: ch285
+
+Q: Does pure alveolar hypoventilation cause severe hypoxemia at sea level on room air?
+A: Rarely; the risk rises at altitude as barometric pressure falls
+T: ch285
+
+Q: Why is oxygen uptake normally "perfusion limited"?
+A: RBC Hb is fully saturated after ~1/3 of capillary transit, so uptake depends on blood flow, not diffusion rate
+T: ch285
+
+Q: When is O2 uptake diffusion limited?
+A: High altitude, elite athletes at maximal effort, and ILD with thickened but perfused alveolar walls
+T: ch285
+
+Q: Why is shunt hypoxemia refractory to supplemental oxygen?
+A: Raising FiO2 does not reach unventilated alveoli; blood from ventilated units is already nearly saturated and dissolved O2 is small
+T: ch285
+
+Q: Does hypoxemia from low V/Q respond to oxygen?
+A: Yes — supplemental O2 raises PAO2 even in underventilated units
+T: ch285
+
+C: Four causes of arterial hypoxemia: low {{c1::inspired O2 tension}}, severe {{c2::alveolar hypoventilation}}, {{c3::V/Q mismatch (low V/Q) or shunt}}, and rarely {{c4::diffusion limitation}}.
+T: ch285
+
+Q: PFT pattern in IPF (increased elastic recoil)?
+A: ↓TLC, FRC, RV, FVC; FEV1/FVC normal or high; flows high for lung volume; normal Raw; markedly ↓DLCO; "miniature" flow-volume loop
+T: ch285 PFT pattern
+
+Q: Why is airway resistance normal in pulmonary fibrosis?
+A: Stiff parenchyma exerts greater radial traction, holding airways relatively wide
+T: ch285
+
+Q: PFT pattern in moderate obesity (chest wall restriction)?
+A: FRC falls (ERV low); TLC and RV usually normal; flows and DLCO normal; mild hypoxemia from dependent airway closure
+T: ch285 PFT pattern
+
+Q: When may DLCO be low in obesity?
+A: If OSA-related intermittent hypoxemia has caused pulmonary hypertension
+T: ch285
+
+Q: PFT pattern in respiratory muscle weakness (e.g. myasthenia gravis)?
+A: Normal FRC, ↓TLC, ↑RV, ↓FVC and FEV1 ("innocent bystanders"), normal Raw and DLCO
+T: ch285 PFT pattern
+
+Q: PFT pattern in acute asthma?
+A: ↓FEV1 and FEV1/FVC (reversible), scooped loop, TLC usually normal, ↑RV, FRC may be dynamically raised, ↑Raw, DLCO normal or mildly raised, mild O2-responsive hypoxemia
+T: ch285 PFT pattern
+
+Q: PFT pattern in severe emphysema?
+A: ↑TLC (hallmark), FRC more ↑, RV very ↑; ↓FVC and FEV1 (not reversible); marked scooping with initial spike; Raw normal; ↓DLCO
+T: ch285 PFT pattern
+
+Q: What is auto-PEEP?
+A: Positive end-expiratory alveolar pressure when a new breath starts before lung volume returns to FRC (dynamic hyperinflation)
+T: ch285
+
+Q: Why is resting hypoxemia uncommon until emphysema is very severe, yet PaO2 may fall on exercise?
+A: Destroyed acini lose both ventilation and capillaries (matched). On exercise, limited cardiac output increase lowers mixed venous O2, magnifying low V/Q admixture
+T: ch285
+
+Q: Initial spike on the emphysema flow-volume loop is due to?
+A: Expulsion of air from collapsing central airways at the start of forced exhalation
+T: ch285
+
+Q: Two methods to measure absolute lung volumes?
+A: Inert gas dilution (helium/neon) and body plethysmography
+T: ch285
+
+Q: Why does inert gas dilution underestimate lung volumes in obstruction?
+A: Poorly ventilated regions don't receive/dilute the gas
+T: ch285
+
+Q: Physical law used in body plethysmography for thoracic gas volume?
+A: Boyle's law (panting against a closed shutter at FRC)
+T: ch285
+
+Q: Once FRC is known, how are TLC and RV derived?
+A: TLC = FRC + inspiratory capacity; RV = FRC − expiratory reserve volume
+T: ch285
+
+C: For most lung function measures, {{c1::85–115%}} of predicted can be normal.
+T: ch285
+
+C: On average TLC is about {{c1::12%}} lower in African Americans and {{c2::6%}} lower in Asian Americans than in Caucasian Americans.
+T: ch285
+
+Q: How can airflow obstruction be missed when FEV1/FVC looks "normal"?
+A: Obstruction raises RV and reduces FVC, normalizing the ratio; compare FEV1 % predicted with TLC % predicted
+T: ch285
+
+Q: Flow-volume loop shape in lower airway obstruction vs fixed upper airway obstruction?
+A: Lower: scooping (concave expiratory limb). Fixed upper: inspiratory and expiratory plateaus
+T: ch285
+
+Q: Variable extrathoracic vs variable intrathoracic obstruction on flow-volume loop?
+A: Extrathoracic (above thoracic inlet): inspiratory plateau. Intrathoracic: expiratory plateau
+T: ch285
+
+Q: Why is airway resistance measurement insensitive to peripheral obstruction?
+A: Half of resistance is in the upper airway and most of the rest in central airways
+T: ch285
+
+C: Maximal inspiratory/expiratory mouth pressures beyond {{c1::±60 cmH2O}} at FRC make significant respiratory muscle weakness unlikely.
+T: ch285
+
+C: The single-breath DLCO uses a {{c1::10-second}} breath hold with a small amount of CO.
+T: ch285 DLCO
+
+Q: DLCO increases with ___ and decreases with ___?
+A: Increases with surface area and capillary Hb; varies inversely with alveolar membrane thickness
+T: ch285 DLCO
+
+Q: Causes of reduced DLCO?
+A: Pulmonary fibrosis, emphysema, pulmonary hypertension/vascular loss, anemia
+T: ch285 DLCO
+
+Q: Causes of elevated DLCO?
+A: Acute CHF, asthma, polycythemia, pulmonary hemorrhage
+T: ch285 DLCO
+
+C: Arterial O2 content: CaO2 = {{c1::1.39}} × Hb × %Sat + {{c2::0.003}} × PaO2.
+T: ch285 formula
+
+
+# deck: Harrison Respi::286 Diagnostic Procedures
+
+Q: Current standard of care for thoracentesis site marking and why?
+A: Point-of-care ultrasound — reduces dry tap and complications such as pneumothorax
+T: ch286 pleura
+
+Q: Newer pleural fluid assay for neoplastic disease (chiefly mesothelioma)?
+A: Mesothelin-1 testing
+T: ch286 pleura
+
+C: Light's criteria for exudate vs transudate were described in {{c1::1972}}.
+T: ch286
+
+Q: Blind closed pleural biopsy (Abrams needle) is highly sensitive for which disease and why?
+A: Pleural tuberculosis — involvement is diffuse
+T: ch286 pleura
+
+Q: Pleural nodules on imaging are virtually pathognomonic of?
+A: Malignant pleural involvement
+T: ch286 pleura
+
+C: Image-guided closed pleural biopsy of a focal pleural abnormality has a diagnostic yield of about {{c1::80–90%}}.
+T: ch286 pleura
+
+Q: Which imaging modality is used in real time during closed pleural biopsy?
+A: Ultrasound (CT is not real-time)
+T: ch286 pleura
+
+Q: Medical thoracoscopy (pleuroscopy) vs VATS — anesthesia and ports?
+A: Pleuroscopy: single port, conscious sedation (biopsy, pleurodesis, IPC). VATS/RATS: general anesthesia, single-lung ventilation, multiple ports
+T: ch286 surgery
+
+Q: What is a Clagett window used for?
+A: Chronic bronchopleural fistula with empyema (via open thoracotomy)
+T: ch286 surgery
+
+Q: Current role of mediastinoscopy in lung cancer nodal staging?
+A: Not first-line; used when needle-based (EBUS/EUS) sampling is negative but suspicion of nodal disease remains high
+T: ch286
+
+Q: Advantages of rigid over flexible bronchoscopy?
+A: Secure airway for ventilation (closed circuit or jet ventilation) and a wide conduit for instruments; limited to central airways
+T: ch286 bronchoscopy
+
+Q: Diagnostic situation where rigid bronchoscopy is used as a precaution?
+A: Anticipated severe bleeding, e.g. transbronchial cryobiopsy
+T: ch286 bronchoscopy
+
+Q: Gold standard method for obtaining lower respiratory secretions?
+A: Bronchoalveolar lavage (BAL)
+T: ch286 BAL
+
+C: In BAL, saline is instilled in one to three aliquots of about {{c1::50 mL}} each after {{c2::wedging}} the scope in a distal airway.
+T: ch286 BAL
+
+Q: BAL finding suggesting diffuse alveolar hemorrhage?
+A: Serial lavages from the same site become progressively bloodier (rising RBC counts)
+T: ch286 BAL
+
+Q: Use of bronchial brushings in smokers with lung nodules and nondiagnostic bronchoscopy?
+A: Gene-expression classifier estimating cancer probability; low post-test probability allows imaging surveillance
+T: ch286
+
+C: Usual transbronchial forceps sizes are {{c1::2.0 mm or 2.8 mm}}.
+T: ch286 TBB
+
+C: About {{c1::three}} biopsies suffice for malignant nodules, but at least {{c2::five}} pieces of alveolated tissue are needed to diagnose acute cellular rejection after lung transplant.
+T: ch286 TBB
+
+Q: Cryobiopsy vs forceps biopsy in diffuse lung disease such as IPF?
+A: Higher diagnostic yield but higher risk of major bleeding and pneumothorax
+T: ch286 TBB
+
+Q: How does a cryoprobe obtain tissue?
+A: Liquid nitrogen or CO2 freezes parenchyma to the probe tip; probe and scope withdrawn before thaw
+T: ch286 TBB
+
+Q: Why is TBNA more sensitive than forceps biopsy for malignant peripheral nodules?
+A: The lesion may be extraluminal; only a needle can traverse the airway wall (combining both increases yield)
+T: ch286
+
+Q: Does suction improve TBNA sensitivity?
+A: No — data don't show suction affects diagnostic sensitivity
+T: ch286
+
+C: EBUS-TBNA sensitivity is about {{c1::90%}} for epithelial malignancy, about {{c2::70%}} for lymphoma, and at least {{c3::80%}} for sarcoidosis.
+T: ch286 EBUS
+
+Q: EBUS-TBNA for lymphoma — better for de novo or recurrent disease?
+A: Recurrence (higher sensitivity than de novo lymphoma)
+T: ch286 EBUS
+
+Q: Technique that complements EBUS-TBNA for certain nodal stations?
+A: Transesophageal sampling (EUS or EBUS scope via the esophagus); combined sensitivity slightly higher
+T: ch286 EBUS
+
+Q: What is ROSE?
+A: Rapid on-site cytologic evaluation — real-time check of sample adequacy during EBUS-TBNA (not for definitive diagnosis)
+T: ch286 EBUS
+
+Q: Three tasks in guided peripheral bronchoscopy?
+A: Navigation to the target segment, localization of the lesion, and sampling
+T: ch286
+
+Q: Radial EBUS image associated with highest diagnostic yield?
+A: Concentric image (airway running through the centre of the lesion)
+T: ch286
+
+Q: Use of cone-beam CT in bronchoscopy?
+A: Intraprocedural confirmation of tool-in-lesion before sampling
+T: ch286
+
+Q: Which peripheral sampling tool has the highest sensitivity for discrete malignant lesions?
+A: TBNA (needle aspiration)
+T: ch286
+
+C: The FDA approved two robotic bronchoscopy platforms in {{c1::2018}}.
+T: ch286
+
+Q: CXR signs of congestive heart failure?
+A: Kerley B lines (engorged lymphatics), cephalization, peribronchial cuffing / interstitial thickening
+T: ch286 imaging
+
+C: On CT, water is {{c1::0 HU}} and air is {{c2::−1000 HU}}.
+T: ch286 CT
+
+Q: Does changing CT window width/level alter HU values?
+A: No — only display; lung windows show parenchyma, mediastinal windows show denser structures
+T: ch286 CT
+
+Q: What is the secondary pulmonary lobule?
+A: Basic CT subunit: central airway + pulmonary artery, parenchyma, surrounding interstitium with lymphatics and pulmonary veins
+T: ch286 CT
+
+C: Centrilobular emphysema tends to be {{c1::upper zone}}, panlobular emphysema {{c2::basal}}, and paraseptal emphysema involves the {{c3::periphery of the lobule}}.
+T: ch286 CT
+
+Q: Small airway disease such as respiratory bronchiolitis appears on CT as?
+A: Centrilobular nodules
+T: ch286 CT
+
+Q: Apical vs basal/dependent interstitial thickening — which diagnosis each suggests?
+A: Apical: NSIP. Basal, dependent: IPF
+T: ch286 CT
+
+Q: Upper-lobe cystic bronchiectasis suggests? Lower-lobe cylindrical bronchiectasis is seen in?
+A: Upper cystic: cystic fibrosis. Lower cylindrical: COPD
+T: ch286 CT
+
+Q: What is traction bronchiectasis?
+A: Airway dilation from surrounding fibrotic parenchyma reducing compliance
+T: ch286 CT
+
+C: A main pulmonary artery diameter over {{c1::3 cm}} on CT suggests pulmonary hypertension; an increased {{c2::PA/aorta ratio}} predicts exacerbations and death in COPD.
+T: ch286 CT
+
+Q: Appearance of PE on CT pulmonary angiography?
+A: Dark filling defects in bright contrast-filled vessels
+T: ch286 CT
+
+Q: Why is lung MRI limited, and how is that overcome?
+A: Air causes artifact; IV gadolinium (perfusion) and inhaled hyperpolarized noble gas (3He) for ventilation
+T: ch286 MRI
+
+Q: Main advantage of MRI over CT for chest imaging?
+A: No ionizing radiation — preferred in children or repeated studies
+T: ch286 MRI
+
+Q: Most common PET tracer and its main pulmonary uses?
+A: 18F-FDG; benign vs malignant nodules and lung cancer staging (fused with CT)
+T: ch286 PET
+
+Q: Most common guidance for transthoracic needle aspiration and its diagnostic accuracy?
+A: CT; accuracy >90%, higher for peripheral lesions
+T: ch286 TTNA
+
+Q: Ultrasound vs CT-guided FNA of lung lesions?
+A: Similar diagnostic rate; ultrasound is faster, cheaper, possibly fewer complications
+T: ch286 TTNA
+
+Q: Core needle vs FNA in TTNA?
+A: Core gives more tissue for molecular testing and may be more specific for benign lesions; complication rate higher (~39% vs 24% in meta-analysis)
+T: ch286 TTNA
+
+C: Negative predictive value of TTNA is only about {{c1::70%}}, so a negative result does not exclude malignancy.
+T: ch286 TTNA
+
+C: Pneumothorax after TTNA occurs in about {{c1::17–28%}}; most do not need a chest tube.
+T: ch286 TTNA
+
+Q: Risk factors for complications with FNA?
+A: Smaller nodule, larger needle, more lung traversed; central lesions near vessels
+T: ch286 TTNA
+
+Q: Infection for which TTNA has particularly high yield?
+A: Aspergillus (also good for TB); necrosis increases yield
+T: ch286 TTNA
+
+Q: Organisms whose growth in sputum should be considered significant even with a poor-quality sample?
+A: M. tuberculosis, Legionella, Pneumocystis
+T: ch286 sputum
+
+C: Sputum cytology is highly specific for lung cancer but sensitivity is under {{c1::40%}}.
+T: ch286 sputum
+
+Q: Most validated biomarker in exhaled breath condensate?
+A: Fraction of exhaled nitric oxide (FeNO)
+T: ch286
+
+Q: Did tailoring asthma therapy to FeNO improve outcomes?
+A: No; tailoring to sputum eosinophils reduced exacerbations, FeNO-guided therapy did not
+T: ch286
+
+Q: What drug stimulates sweat in the sweat chloride test?
+A: Pilocarpine (iontophoresis)
+T: ch286 sweat
+
+C: Sweat chloride ≥{{c1::60 mmol/L}} is diagnostic of CF; updated CF Foundation guidance sets the intermediate range at {{c2::30–59 mmol/L}}.
+T: ch286 sweat
+
+Q: Drug hypersensitivity types I–IV mediators?
+A: I: IgE (immediate). II: IgG/IgM. III: immune complex. IV: cell-mediated delayed
+T: ch286 allergy
+
+Q: Who should get skin testing before drug provocation testing?
+A: Higher-risk patients: ≥2 reactions, angioedema or anaphylaxis (low-risk urticaria/rash can be rechallenged directly)
+T: ch286 allergy
+
+
+# deck: Harrison Respi::287 Asthma
+
+Q: Harrison's definition of asthma?
+A: Episodic airway obstruction and airway hyperresponsiveness, usually with airway inflammation; obstruction mostly reversible but may become partly irreversible
+T: ch287
+
+C: About {{c1::241 million}} people have asthma globally; US prevalence is about {{c2::7.9%}} vs about {{c3::4.3%}} worldwide.
+T: ch287 epidemiology
+
+Q: Sex ratio of asthma in children vs adults?
+A: Children: boys 2:1. Adulthood: trend toward greater prevalence in women (reversal by ~age 40)
+T: ch287 epidemiology
+
+Q: Ethnic group with the highest asthma prevalence in the US?
+A: Puerto Ricans (blacks also have higher prevalence and morbidity than whites)
+T: ch287 epidemiology
+
+Q: Rise in asthma mortality in the 1960s was linked to? Fall since attributed to?
+A: Overuse of inhaled β2-agonists; increased use of inhaled corticosteroids
+T: ch287 epidemiology
+
+C: Risk factors for asthma development include allergen exposure with atopy, occupational exposure, air pollution, {{c1::viral and Mycoplasma infections}}, tobacco, obesity, diet, {{c2::fungi (allergic airway mycoses)}}, irritants/RADS and high-intensity exercise in elite athletes.
+T: ch287 risk
+
+C: Triggers of airway narrowing: allergens, irritants, {{c1::viral infections}}, {{c2::exercise and cold dry air}}, air pollution, {{c3::drugs}}, occupational exposures, hormonal changes and pregnancy.
+T: ch287 triggers
+
+Q: Does asthma involve the lung parenchyma?
+A: No — processes involve the airways (with spatial heterogeneity), not the parenchyma
+T: ch287 pathology
+
+Q: Define airway hyperresponsiveness.
+A: Airway narrowing to agents that don't affect normal people, or excess narrowing compared with normal; hallmark of asthma
+T: ch287 pathology
+
+Q: Direct smooth-muscle agents used to show hyperresponsiveness?
+A: Histamine, methacholine
+T: ch287
+
+Q: Structural contributors to airway wall thickening in asthma?
+A: Smooth-muscle hypertrophy/hyperplasia, subepithelial collagen deposition, edema, mucosal inflammation
+T: ch287 pathology
+
+Q: Three ways airway smooth muscle contributes to asthma?
+A: Hyperresponsiveness, hypertrophy/hyperplasia thickening the wall, and secretion of cytokines/chemokines that promote inflammation and mast cell survival
+T: ch287 pathology
+
+Q: Matrix proteins deposited in the thickened subepithelial basement membrane?
+A: Repair-type collagens, tenascin, periostin, fibronectin, osteopontin (from myofibroblasts)
+T: ch287 pathology
+
+Q: Form of epithelial damage in asthma?
+A: Separation of columnar cells from basal cells; damaged epithelium + mesenchyme form a "trophic unit" releasing growth factors (remodeling)
+T: ch287 pathology
+
+Q: Most common type of airway inflammation in asthma, and the type seen more in severe asthma?
+A: Eosinophilic most common; neutrophilic more in severe asthma
+T: ch287 inflammation
+
+C: Type 2 inflammation involves TH2 cells producing {{c1::IL-4}}, {{c2::IL-5}} and {{c3::IL-13}}.
+T: ch287 inflammation
+
+C: IL-4 drives {{c1::B-cell isotype switching to IgE}}; IL-5 controls {{c2::eosinophil formation, recruitment and survival}}; IL-13 causes {{c3::airway hyperresponsiveness, mucus hypersecretion and goblet cell metaplasia}}.
+T: ch287 inflammation
+
+Q: How can nonallergic stimuli cause eosinophilic (type 2) inflammation?
+A: Epithelial alarmins (TSLP, IL-25, IL-33) released by irritants, pollutants, fungi, viruses activate ILC2s, which make IL-5 and IL-13
+T: ch287 inflammation
+
+Q: How do eosinophils cause airway hyperresponsiveness?
+A: Release oxidative radicals and major basic protein that disrupt epithelium; also contribute to eosinophil-rich mucus plugs
+T: ch287 inflammation
+
+Q: Settings where neutrophilic (non–type 2) asthma is seen?
+A: Severe steroid-unresponsive asthma, chronic infection (e.g. Mycoplasma — macrolide-responsive), RADS
+T: ch287 inflammation
+
+Q: What is pauci-granulocytic asthma?
+A: Asthmatic airway changes without inflammatory cell infiltration; cause unclear
+T: ch287 inflammation
+
+Q: Cytokines implicated in non–type 2 inflammation?
+A: IL-6, IL-17, TNF-α, IL-1β, IL-8
+T: ch287 mediators
+
+C: Cysteinyl leukotrienes are {{c1::LTC4, LTD4 and LTE4}}, produced by {{c2::eosinophils and mast cells}}.
+T: ch287 mediators
+
+Q: Actions of cysteinyl leukotrienes?
+A: Potent bronchoconstriction, mucus secretion, recruitment of allergic inflammatory cells, microvascular leak, modulation of cytokines and neural transmission
+T: ch287 mediators
+
+Q: LTB4 — source and action?
+A: Mainly neutrophils (also macrophages, epithelium); potent neutrophil chemoattractant
+T: ch287 mediators
+
+Q: Which prostaglandin comes from mast cells and what is its receptor?
+A: PGD2; CRTH2 receptor (on TH2, ILC2, mast cells, eosinophils) — upregulates type 2 inflammation
+T: ch287 mediators
+
+Q: Pro-resolving lipid mediators possibly deficient in severe asthma?
+A: Resolvins and lipoxins
+T: ch287 mediators
+
+Q: Chemokine attracting eosinophils? Chemokines attracting TH2 cells?
+A: Eotaxin; TARC and MDC
+T: ch287 mediators
+
+C: Twin and family studies suggest asthma heritability of {{c1::25–80%}}.
+T: ch287 genetics
+
+Q: Gene region most associated with asthma (ORMDL3/GSDMB)?
+A: Chromosome 17q21
+T: ch287 genetics
+
+Q: β2-receptor polymorphism linked to altered response to β-agonists?
+A: Arg16Gly in ADRB2
+T: ch287 genetics
+
+C: The 31 known asthma SNPs explain only about {{c1::2.5%}} of asthma risk.
+T: ch287 genetics
+
+Q: Define atopy. Proportion of asthma attributable to atopy (NHANES III)?
+A: Genetic tendency to make specific IgE to allergens; about half of asthma (ages 6–59)
+T: ch287 genetics
+
+Q: Allergens most associated with asthma risk?
+A: House dust mite, indoor fungi, cockroach, indoor animals
+T: ch287 risk
+
+Q: Effect of rural/varied microbiome exposure on atopy?
+A: Decreased risk of atopy
+T: ch287 risk
+
+Q: Effect of secondhand smoke and active smoking on asthma risk?
+A: Childhood secondhand smoke ~2-fold; active smoking up to 4-fold in adolescents/young adults
+T: ch287 risk
+
+Q: Pollutants carrying most asthma-development risk?
+A: Carbon monoxide and nitrogen dioxide (traffic proximity); marginal effect of sulfur dioxide
+T: ch287 risk
+
+C: Occupational asthma accounts for {{c1::10–25%}} of adult-onset asthma; the occupations with most cases in Europe were {{c2::nursing and cleaning}}.
+T: ch287 occupational
+
+Q: Two types of occupational exposure in occupational asthma and the key clinical difference?
+A: Immunologic (HMW e.g. flour; LMW e.g. diisocyanate, formaldehyde) — has a latency period; irritant (RADS) — no latency
+T: ch287 occupational
+
+Q: Define RADS.
+A: Reactive airway dysfunction syndrome — single high-concentration irritant exposure causing bronchospasm and hyperreactivity within hours
+T: ch287 RADS
+
+Q: Pathology of RADS and how it differs from occupational asthma?
+A: Epithelial injury with neutrophilia, little type 2 inflammation; no sensitization, so patient can return to that workplace after recovery
+T: ch287 RADS
+
+Q: Prenatal diet factors that may reduce childhood asthma?
+A: Vitamin D, vitamins C and E, zinc, polyunsaturated fatty acids (high maternal sugar may increase risk)
+T: ch287 risk
+
+Q: Prenatal drug exposure linked to childhood asthma?
+A: H2 blockers and PPIs in pregnancy (RR 1.36–1.45)
+T: ch287 risk
+
+Q: Perinatal factors raising asthma risk?
+A: Preeclampsia, prematurity, cesarean delivery, neonatal jaundice
+T: ch287 risk
+
+Q: Asthma that develops around menopause — inflammation type?
+A: Non–type 2
+T: ch287 risk
+
+C: ABPA criteria in Harrison: type 2 response to Aspergillus with IgE >{{c1::1000 IU/mL}}, eosinophils >{{c2::500/μL}}, positive skin test and Aspergillus-specific IgE and IgG.
+T: ch287 ABPA
+
+Q: Radiologic/clinical features and treatment of ABPA per this chapter?
+A: Mucus plugging, central bronchiectasis; Aspergillus in sputum in up to 2/3. Treat: oral corticosteroids + itraconazole or voriconazole
+T: ch287 ABPA
+
+Q: Proposed mechanism of exercise-induced airway narrowing in elite athletes and swimmers?
+A: Direct epithelial injury; swimmers possibly pool chlorination
+T: ch287
+
+Q: Timing of early and late allergic responses?
+A: Early: immediate bronchospasm. Late: 2–24 h after exposure with narrowing and inflammation
+T: ch287 triggers
+
+Q: Are food allergies a cause of asthma?
+A: Generally not, though they can cause bronchospasm via anaphylaxis
+T: ch287 triggers
+
+Q: How long does airway hyperreactivity persist after a viral infection?
+A: 4–6 weeks (occasionally permanent)
+T: ch287 triggers
+
+Q: How does IgE predispose to viral exacerbations?
+A: IgE may reduce interferon production
+T: ch287 triggers
+
+Q: Mechanism of exercise/cold air bronchoconstriction?
+A: Hyperventilation dries and cools airway lining → mediator release; cold air also causes edema on rewarming
+T: ch287 triggers
+
+Q: Drugs that trigger asthma?
+A: β-blockers (even eye drops), aspirin/NSAIDs in AERD; ACE inhibitors (less ARBs) cause cough
+T: ch287 triggers
+
+Q: Fraction of pregnant asthmatics who worsen?
+A: About one-third
+T: ch287 pregnancy
+
+C: Differential diagnosis of asthma: heart failure, COPD, {{c1::α1-antitrypsin deficiency}}, airway mass or foreign body, {{c2::inducible laryngeal obstruction}}, bronchiolitis obliterans, bronchiectasis, {{c3::tracheobronchomalacia}}.
+T: ch287 differential
+
+C: Comorbidities making asthma hard to control: chronic rhinosinusitis ± nasal polyps, obesity, GERD, vocal cord dysfunction, COPD, {{c1::anxiety/depression}}, {{c2::obstructive sleep apnea}}.
+T: ch287 comorbidities
+
+Q: Hospitalization risk in obese vs lean asthmatics?
+A: Obese adults are 2–4 times more likely to be hospitalized for exacerbations
+T: ch287 comorbidities
+
+Q: Does treating asymptomatic GERD help asthma?
+A: No; treating symptomatic reflux gives modest benefit
+T: ch287 comorbidities
+
+Q: Nasal polyps in an adult asthmatic should raise suspicion of?
+A: Aspirin-exacerbated respiratory disease
+T: ch287 comorbidities
+
+Q: New name for vocal cord dysfunction; who gets it; how is it diagnosed?
+A: Inducible laryngeal obstruction; more in women and those with anxiety/depression; laryngoscopy during symptoms or induced episode
+T: ch287 comorbidities
+
+Q: Proportion of physician-diagnosed asthmatics who don't meet diagnostic criteria?
+A: More than one-third
+T: ch287 diagnosis
+
+Q: When must asthma be formally re-evaluated for comorbidities and mimics?
+A: When needing more than daily moderate-dose ICS/LABA
+T: ch287 diagnosis
+
+Q: How do exercise symptoms of asthma differ from cardiac dyspnea?
+A: Develop more slowly after starting exercise and resolve more slowly unless a β2-agonist is used
+T: ch287 diagnosis
+
+C: Up to {{c1::two-thirds}} of asthmatics are atopic, and almost {{c2::half}} have rhinitis.
+T: ch287 diagnosis
+
+Q: Sign of severe airway obstruction on auscultation during an attack?
+A: "Silent chest" (loss of breath sounds)
+T: ch287 diagnosis
+
+C: Bronchodilator reversibility = FEV1 increase ≥{{c1::12%}} AND ≥{{c2::200 mL}}, at least 15 min after β2-agonist (or after weeks of steroids).
+T: ch287 PFT
+
+C: Diurnal peak flow variability of more than {{c1::20%}} suggests reversible airway disease (less reliable).
+T: ch287 PFT
+
+Q: Lung volumes and DLCO in uncomplicated asthma?
+A: Normal
+T: ch287 PFT
+
+C: A methacholine PD20 of ≤{{c1::400 μg}} indicates airway hyperreactivity.
+T: ch287 provocation
+
+Q: Other bronchoprovocation agents/tests and the positive threshold for exercise/cold air?
+A: Mannitol, hypertonic saline; exercise or cold dry air positive if FEV1 falls ≥10%
+T: ch287 provocation
+
+C: Many untreated asthmatics have blood eosinophils ≥{{c1::300/μL}}; very high counts suggest {{c2::EGPA}} or primary eosinophilic disorders.
+T: ch287 biomarkers
+
+Q: Total IgE level that should prompt consideration of ABPA?
+A: >1000 IU/mL
+T: ch287 biomarkers
+
+C: FeNO >{{c1::35–40 ppb}} in untreated patients indicates eosinophilic inflammation; >{{c2::20–25 ppb}} on moderate–high ICS indicates poor adherence or persistent type 2 inflammation.
+T: ch287 FeNO
+
+Q: Why is FeNO useful to check ICS adherence?
+A: It is easily suppressed by ICS
+T: ch287 FeNO
+
+C: Asthma control goals: symptoms ≤{{c1::2/week}}, night waking ≤{{c2::2/month}}, reliever ≤2/week, no more than {{c3::1}} exacerbation/year, optimal lung function, normal activity.
+T: ch287 control
+
+Q: Most effective allergen measures in asthma?
+A: Removing occupational exposure, smoke, symptomatic pets; pest control if sensitized; dust-mite covers only as part of comprehensive mitigation
+T: ch287 management
+
+Q: Who should receive allergen immunotherapy?
+A: Only controlled, mild–moderate asthma (risk of anaphylaxis); sublingual evidence weak
+T: ch287 management
+
+Q: Vaccines recommended in asthma?
+A: Both pneumococcal vaccines, yearly influenza, COVID-19
+T: ch287 management
+
+Q: Mechanism of β2-agonists?
+A: Gs-coupled receptor → adenylyl cyclase → cAMP → smooth muscle relaxation
+T: ch287 drugs
+
+C: Salbutamol (albuterol) acts within {{c1::3–5 minutes}} and lasts {{c2::4–6 hours}}.
+T: ch287 drugs
+
+Q: Formoterol vs salmeterol onset?
+A: Formoterol: rapid (like SABA). Salmeterol: slow. Both ~12 h
+T: ch287 drugs
+
+Q: Can LABA be used alone in asthma?
+A: No — only in combination with ICS (unlike COPD)
+T: ch287 drugs
+
+Q: Name the ultra-long-acting β2-agonists (24 h).
+A: Indacaterol, olodaterol, vilanterol
+T: ch287 drugs
+
+Q: Side effects of high-dose β2-agonists?
+A: Tremor, tachycardia, palpitations, hypertension, hypokalemia, type B lactic acidosis
+T: ch287 drugs
+
+Q: Mechanism of β2-agonist lactic acidosis?
+A: Type B (nonhypoxic): increased glycogenolysis/glycolysis and lipolysis; fatty acids inhibit pyruvate → acetyl-CoA
+T: ch287 drugs
+
+Q: Short-acting anticholinergics vs β2-agonists in asthma?
+A: Somewhat less effective and slower onset
+T: ch287 drugs
+
+Q: Side effects of inhaled anticholinergics?
+A: Dry mouth; acute glaucoma and urinary retention at high doses/elderly
+T: ch287 drugs
+
+Q: Why is theophylline rarely used?
+A: Narrow therapeutic window, drug interactions, weaker bronchodilation (PDE inhibitor ↑cAMP)
+T: ch287 drugs
+
+Q: Have controller therapies been shown to prevent airway remodeling or lung function decline?
+A: No
+T: ch287 drugs
+
+Q: When do ICS effects appear?
+A: Within days; most improvement in the first month, continued over months
+T: ch287 ICS
+
+Q: Which patients respond best to ICS?
+A: Those with significant type 2–mediated asthma
+T: ch287 ICS
+
+C: Chronic oral steroid dose requiring PCP prophylaxis: prednisone ≥{{c1::20 mg/day}}. Exacerbation dose: {{c2::40–60 mg/day for 1–2 weeks}}.
+T: ch287 steroids
+
+Q: Local side effects of ICS and prevention?
+A: Thrush (spacer, gargling), hoarseness (vocal cord myopathy); children may have growth suppression
+T: ch287 ICS
+
+Q: Steroid used intramuscularly in poorly adherent high-risk patients?
+A: Triamcinolone acetonide
+T: ch287 steroids
+
+Q: Leukotriene modifiers and their targets?
+A: Zileuton — 5-lipoxygenase inhibitor; montelukast, zafirlukast — CysLT1 receptor antagonists
+T: ch287 LTM
+
+Q: Dosing of montelukast vs zafirlukast?
+A: Montelukast once daily; zafirlukast twice daily
+T: ch287 LTM
+
+Q: Conditions where leukotriene modifiers are especially effective?
+A: AERD, exercise-induced bronchoconstriction (no tachyphylaxis), allergic rhinitis
+T: ch287 LTM
+
+Q: Safety warning for montelukast?
+A: FDA warning — depression/suicidal ideation
+T: ch287 LTM
+
+C: Zileuton raises transaminases in about {{c1::3%}} of patients and inhibits {{c2::CYP1A2}}.
+T: ch287 LTM
+
+Q: Cromolyn sodium — mechanism and use?
+A: Mast cell stabilizer, nebulized 2–4×/day; mild effect, helpful for exercise-induced bronchospasm, mainly pediatrics
+T: ch287 drugs
+
+Q: Mechanism of omalizumab?
+A: Anti-IgE mAb binding the Fc portion of IgE — prevents binding to mast cells/basophils; also reduces IgE production
+T: ch287 biologics
+
+C: Omalizumab criteria: IgE ≥{{c1::30 IU/mL}} plus positive skin test/RAST to a {{c2::perennial}} allergen; given SC every {{c3::2–4 weeks}}, dose by weight and IgE.
+T: ch287 biologics
+
+Q: Effect of omalizumab on exacerbations and lung function?
+A: Reduces exacerbations 25–50%, minimal effect on lung function; best response with FeNO ≥20 ppb or eosinophils ≥260/μL
+T: ch287 biologics
+
+Q: Why doesn't measured total IgE fall on omalizumab?
+A: Lab tests measure total, not free, IgE
+T: ch287 biologics
+
+C: Anaphylaxis occurs in about {{c1::0.2%}} of patients on omalizumab.
+T: ch287 biologics
+
+Q: Antiviral benefit of anti-IgE?
+A: Increases interferon in rhinovirus infection, reducing viral exacerbations and viral shedding
+T: ch287 biologics
+
+Q: Name the IL-5 pathway biologics and their targets.
+A: Mepolizumab and reslizumab bind IL-5; benralizumab binds IL-5 receptor
+T: ch287 biologics
+
+Q: Indication and benefit of anti–IL-5 drugs?
+A: Uncontrolled on moderate–high ICS/LABA, usually ≥2 OCS-requiring exacerbations/year, eosinophils ≥300/μL; halve exacerbations; also reduce OCS need regardless of eosinophil count
+T: ch287 biologics
+
+Q: Effect of anti–IL-5 drugs on FeNO and IgE?
+A: Relatively unaffected
+T: ch287 biologics
+
+Q: Mechanism of dupilumab?
+A: Binds IL-4 receptor α (shared by IL-4 and IL-13 receptors) — blocks both
+T: ch287 biologics
+
+Q: Dupilumab — who responds and lab effects?
+A: Eosinophilic patients and those with FeNO ≥20–25 ppb even without blood eosinophilia; reduces FeNO and IgE; eosinophils may transiently rise
+T: ch287 biologics
+
+Q: Serious adverse effect noted with dupilumab?
+A: Systemic eosinophilia associated with oral corticosteroid reduction
+T: ch287 biologics
+
+Q: Bronchial thermoplasty — what and current recommendation?
+A: Radiofrequency ablation of airway smooth muscle over 3 bronchoscopies; not recommended outside trials/registries
+T: ch287
+
+Q: Investigational targets in advanced asthma trials?
+A: TSLP, IL-33, CRTH2 (also mast cell tyrosine kinase inhibition)
+T: ch287
+
+Q: Proportion of poorly controlled referred asthma due to poor adherence or inhaler technique?
+A: Up to 50%
+T: ch287 management
+
+Q: GINA step 1–2 preferred reliever?
+A: As-needed low-dose ICS/formoterol (GINA uses it as reliever at all steps)
+T: ch287 steps
+
+Q: NAEPP step 2 option?
+A: Daily low-dose ICS, or as-needed concomitant ICS + SABA
+T: ch287 steps
+
+C: Step 3: {{c1::low-dose ICS/formoterol}}; Step 4: {{c2::medium-dose ICS/formoterol}}; Step 5: {{c3::medium–high-dose ICS/LABA + add-on LAMA}}; Step 6: {{c4::biologic (anti-IgE, anti–IL-5 or anti–IL-4Rα), OCS as last resort}}.
+T: ch287 steps
+
+Q: Alternative regular therapy at step 2?
+A: Leukotriene receptor antagonist
+T: ch287 steps
+
+Q: Home treatment of a mild–moderate exacerbation?
+A: β2-agonist up to hourly; increase ICS 4–5-fold; seek urgent care if hourly use continues for hours
+T: ch287 acute
+
+Q: Emergency treatment of an acute attack?
+A: Nebulized β2-agonist up to every 20 min, O2, IV steroids if no response in 1–2 h; add nebulized anticholinergic; LTRA or magnesium sometimes
+T: ch287 acute
+
+C: Patients with PEFR >{{c1::60%}} predicted often respond to β2-agonists alone; failure to reach this or persistent tachypnea over {{c2::4–6 hours}} prompts admission.
+T: ch287 acute
+
+Q: Adjuncts to avoid intubation in severe asthma?
+A: Continuous nebulized bronchodilator, NIV, helium–oxygen (heliox)
+T: ch287 acute
+
+Q: Significance of normal PCO2 in an asthmatic in respiratory distress?
+A: Impending respiratory failure (usual attack causes hypocapnia)
+T: ch287 acute
+
+Q: Ventilator strategy in status asthmaticus?
+A: Low rate/low volume to limit peak pressures, permissive hypercapnia, neuromuscular paralysis if needed
+T: ch287 acute
+
+Q: Are antibiotics routinely given in asthma attacks?
+A: No — only with signs of infection
+T: ch287 acute
+
+C: Risk factors for asthma death: prior {{c1::ICU admission}} or {{c2::intubation}}, illicit drugs, depression, new diagnosis, ≥{{c3::2 ED visits in 6 months}}, psychosocial problems, low SES, daily prednisone.
+T: ch287 high-risk
+
+Q: Regular-exercise prophylaxis preferred in asthmatics who exercise daily?
+A: Leukotriene receptor antagonist (SABA or ICS/formoterol for relief; avoid LABA alone)
+T: ch287 exercise
+
+Q: Asthma drugs with most safety data in pregnancy?
+A: Albuterol, beclomethasone, budesonide, fluticasone (reassuring for formoterol, salmeterol)
+T: ch287 pregnancy
+
+Q: What should be avoided/not started in pregnancy for asthma?
+A: Don't start immunotherapy or omalizumab; avoid PGF2α (bronchoconstrictor)
+T: ch287 pregnancy
+
+Q: Risks of chronic oral steroids in pregnancy?
+A: Neonatal adrenal insufficiency, preeclampsia, low birth weight, slight increase in cleft palate (uncontrolled asthma is riskier)
+T: ch287 pregnancy
+
+C: Aspirin-exacerbated respiratory disease affects about {{c1::5–10%}} of asthmatics: adult-onset asthma, eosinophilia, sinusitis, {{c2::nasal polyps}}, and reactions to {{c3::COX-1 inhibitors}}.
+T: ch287 AERD
+
+Q: Mechanism of AERD?
+A: COX-1 inhibition (loss of PGE2) causes leukotriene overproduction
+T: ch287 AERD
+
+Q: Management of AERD?
+A: Avoid aspirin/NSAIDs (COX-2 inhibitors and paracetamol usually OK), leukotriene modifiers, aspirin desensitization, dupilumab/anti–IL-5 biologics
+T: ch287 AERD
+
+Q: Define severe asthma.
+A: Uncontrolled on step 5 therapy or needing step 5 for control, after addressing comorbidities, mimics, education and triggers (5–10% of asthma)
+T: ch287 severe
+
+Q: Proportion of severe asthma with persistent eosinophilic inflammation?
+A: Almost half
+T: ch287 severe
+
+C: Asthma mortality over age {{c1::65}} is five times higher than in younger patients; about {{c2::one-quarter}} of adult-onset asthma is occupational.
+T: ch287 elderly
+
+Q: How do smoking/COPD alter asthma treatment response?
+A: Smoking blunts ICS response; type 2 biologics not clearly effective in COPD even with eosinophils ≥300; consider earlier anticholinergic
+T: ch287 ACO
+
+
+# deck: Harrison Respi::288 Hypersensitivity Pneumonitis and PIE
+
+Q: Other name for hypersensitivity pneumonitis and its basic pathology?
+A: Extrinsic allergic alveolitis — immune-mediated inflammation of alveoli and small airways from inhaled antigens
+T: ch288 HP
+
+Q: Is antigen-specific IgG sensitization sufficient to diagnose HP?
+A: No — necessary but not sufficient; many sensitized people never develop HP
+T: ch288 HP
+
+Q: Effect of smoking on HP risk?
+A: Smokers have a decreased (unexplained) risk of HP
+T: ch288 HP
+
+Q: Four high-risk groups for HP in the US?
+A: Farmers, bird owners, industrial workers, hot tub users
+T: ch288 HP
+
+Q: Farmer's lung — antigen and source?
+A: Thermophilic actinomycetes (e.g. Saccharopolyspora rectivirgula) or fungi/Aspergillus; moldy hay, grain, silage
+T: ch288 HP antigens
+
+Q: Bagassosis — source and antigen?
+A: Sugarcane (bagasse); thermophilic actinomycetes
+T: ch288 HP antigens
+
+Q: Bird fancier's lung — antigen sources?
+A: Feathers, droppings, serum proteins (parakeets, pigeons, budgerigars)
+T: ch288 HP antigens
+
+Q: Chemical worker's lung — antigen?
+A: Isocyanates (diphenylmethane diisocyanate, toluene diisocyanate) — polyurethane foam, varnish, lacquer
+T: ch288 HP antigens
+
+Q: Hot tub lung — antigen?
+A: Mycobacterium avium complex (also Cladosporium); contaminated water
+T: ch288 HP antigens
+
+Q: Machine operator's lung — source and antigen?
+A: Metalworking fluid; Pseudomonas and mycobacteria
+T: ch288 HP antigens
+
+Q: Cheese washer's lung — antigens?
+A: Penicillium casei, Aspergillus clavatus
+T: ch288 HP antigens
+
+Q: Suberosis — source, antigen and region?
+A: Cork dust; Penicillium glabrum, Chrysonilia sitophila; cork workers of Portugal/Spain
+T: ch288 HP antigens
+
+Q: Summer-type pneumonitis — antigen and region?
+A: Trichosporon cutaneum (house dust, bird droppings); Japan
+T: ch288 HP antigens
+
+Q: Wine maker's lung — antigen?
+A: Botrytis cinerea (grapes)
+T: ch288 HP antigens
+
+Q: Miller's lung — antigen?
+A: Sitophilus granarius (wheat weevil) in wheat flour
+T: ch288 HP antigens
+
+Q: Detergent worker's lung — antigen?
+A: Bacillus subtilis enzymes
+T: ch288 HP antigens
+
+Q: Humidifier fever/air conditioner lung — example organisms?
+A: Aureobasidium pullulans, Candida, thermophilic actinomycetes, mycobacteria, Klebsiella oxytoca, Naegleria gruberi
+T: ch288 HP antigens
+
+Q: Immune responses dysregulated in HP?
+A: TH1 and TH17 responses (plus innate TLR/MyD88 activation → neutrophils)
+T: ch288 HP
+
+Q: Genes with polymorphisms linked to HP?
+A: Antigen processing/presentation genes: TAP1 and MHC class II
+T: ch288 HP
+
+C: Acute HP appears {{c1::4–8 hours}} after exposure and resolves within {{c2::hours to days}} without re-exposure.
+T: ch288 HP
+
+Q: Features of chronic HP?
+A: Insidious dyspnea, cough, fatigue, weight loss, clubbing; may be irreversible fibrosis with honeycombing like IPF
+T: ch288 HP
+
+Q: Chronic HP phenotype with bird exposure vs farmer's lung?
+A: Bird antigens: fibrotic disease. Farmer's lung: emphysematous phenotype
+T: ch288 HP
+
+Q: Proposed reclassification of HP?
+A: Acute/inflammatory vs chronic/fibrotic
+T: ch288 HP
+
+Q: Prognosis of chronic pigeon breeder's lung with fibrosis?
+A: Mortality similar to IPF
+T: ch288 HP
+
+Q: HRCT features of subacute HP?
+A: Ground-glass opacities, centrilobular nodules, air trapping (mosaic) on expiratory images
+T: ch288 HP imaging
+
+Q: How does fibrotic HP on HRCT differ from IPF?
+A: HP often spares the lung bases (IPF is basal predominant)
+T: ch288 HP imaging
+
+Q: PFT pattern in HP?
+A: Restrictive or obstructive (not diagnostic); DLCO often reduced, especially in chronic fibrotic HP
+T: ch288 HP
+
+Q: Limitation of serum precipitins (specific IgG) in HP?
+A: Seen in many exposed asymptomatic people (farmers, pigeon breeders); limited panels give false negatives
+T: ch288 HP
+
+Q: Characteristic BAL finding in HP?
+A: Lymphocytosis (lower threshold in smokers); CD4/CD8 ratio usually <1 (non-specific)
+T: ch288 HP
+
+Q: Granulomas in HP vs sarcoidosis?
+A: HP: loose, poorly defined, non-necrotizing, near small airways. Sarcoid: well-formed
+T: ch288 HP pathology
+
+Q: Other histologic findings in HP?
+A: Patchy lymphocyte-predominant interstitial infiltrate, bronchiolitis with organizing exudate, fibrosis in chronic HP
+T: ch288 HP pathology
+
+C: HP Study Group predictors: exposure to a known antigen (strongest), {{c1::serum precipitins}}, recurrent symptoms, symptoms {{c2::4–8 h after exposure}}, {{c3::inspiratory crackles}}, and {{c4::weight loss}}.
+T: ch288 HP
+
+Q: How does organic toxic dust syndrome differ from HP?
+A: OTDS (grain/mold silage) needs no prior sensitization and has no specific IgG
+T: ch288 HP
+
+Q: How to distinguish sarcoidosis from HP?
+A: Sarcoid: prominent hilar adenopathy, extrapulmonary organ involvement, well-formed granulomas
+T: ch288 HP
+
+Q: Mainstay of HP treatment?
+A: Antigen avoidance
+T: ch288 HP treatment
+
+Q: Prednisone regimen in subacute/chronic HP?
+A: 0.5–1 mg/kg IBW/day (max 60 mg) for 1–2 weeks, then taper over 2–6 weeks
+T: ch288 HP treatment
+
+Q: Do glucocorticoids change long-term outcome in HP?
+A: No — they speed resolution of symptoms; lung transplant for advanced fibrotic HP
+T: ch288 HP treatment
+
+C: Primary pulmonary eosinophilic disorders: {{c1::acute eosinophilic pneumonia}}, {{c2::chronic eosinophilic pneumonia}}, {{c3::EGPA}} and {{c4::hypereosinophilic syndrome}}.
+T: ch288 PIE
+
+Q: Lab features supporting autoimmunity in eosinophilic syndromes?
+A: Raised IgE, IgG4, rheumatoid factor, immune complexes, heightened T-cell immunity
+T: ch288 PIE
+
+C: Acute eosinophilic pneumonia diagnosis requires BAL eosinophils >{{c1::25%}}.
+T: ch288 AEP
+
+Q: Typical patient with acute eosinophilic pneumonia?
+A: Previously healthy man aged 20–40, no asthma; recent start of smoking/vaping or dust exposure
+T: ch288 AEP
+
+Q: Is peripheral eosinophilia present at onset in acute eosinophilic pneumonia?
+A: Usually not; appears 7–30 days later (mean ~1700/μL)
+T: ch288 AEP
+
+Q: Clinical picture of acute eosinophilic pneumonia?
+A: High fever, acute hypoxemic respiratory failure (often ventilated), diffuse infiltrates — mimics ARDS but no other organ failure
+T: ch288 AEP
+
+Q: Pleural fluid in acute eosinophilic pneumonia?
+A: High pH with marked eosinophilia (small effusions in up to 2/3)
+T: ch288 AEP
+
+Q: Histology of acute eosinophilic pneumonia (if biopsied)?
+A: Eosinophilic infiltration with acute and organizing diffuse alveolar damage
+T: ch288 AEP
+
+Q: Prognosis of acute eosinophilic pneumonia?
+A: Excellent — rapid steroid response, complete recovery without relapse
+T: ch288 AEP
+
+C: Diagnostic criteria for AEP include acute febrile illness under {{c1::1 month}}, hypoxemic respiratory failure, diffuse infiltrates, BAL eosinophils >25%, no infection or drug cause, rapid steroid response and {{c2::no relapse after stopping steroids}}.
+T: ch288 AEP
+
+Q: Typical patient with chronic eosinophilic pneumonia?
+A: Female nonsmoker, mean age 45, majority with asthma/allergy
+T: ch288 CEP
+
+Q: Classic CXR sign of chronic eosinophilic pneumonia and how often seen?
+A: "Photographic negative of pulmonary edema" — peripheral migratory opacities; seen in <25%
+T: ch288 CEP
+
+C: In chronic eosinophilic pneumonia, about {{c1::90%}} have blood eosinophilia and mean BAL eosinophils are about {{c2::60%}}.
+T: ch288 CEP
+
+Q: Key difference in course between chronic and acute eosinophilic pneumonia?
+A: CEP relapses in >50% and often needs months–years of steroids; AEP rarely relapses
+T: ch288 CEP
+
+Q: EGPA was formerly called?
+A: Churg-Strauss syndrome (allergic angiitis granulomatosis)
+T: ch288 EGPA
+
+Q: Features distinguishing EGPA from other eosinophilic lung diseases?
+A: Eosinophilic vasculitis in a patient with asthma, plus multiple end-organ involvement
+T: ch288 EGPA
+
+Q: Asthma drugs associated with unmasking EGPA?
+A: Leukotriene modifiers and omalizumab, probably via steroid withdrawal (forme fruste EGPA)
+T: ch288 EGPA
+
+C: EGPA mean age at diagnosis is {{c1::48 years}}; average interval from asthma to vasculitis is {{c2::9 years}}.
+T: ch288 EGPA
+
+Q: Three phases of EGPA?
+A: Prodromal (asthma, allergic rhinitis), eosinophilic infiltrative, vasculitic (with constitutional symptoms)
+T: ch288 EGPA
+
+Q: Most common nerve in EGPA mononeuritis multiplex?
+A: Peroneal nerve (also ulnar, radial, internal popliteal, cranial)
+T: ch288 EGPA
+
+Q: Skin features of EGPA (about half)?
+A: Palpable purpura, skin nodules, urticarial rash, livedo
+T: ch288 EGPA
+
+Q: Cardiac involvement in EGPA?
+A: Cardiomyopathy/heart failure in up to half, pericarditis, MI; worse prognosis
+T: ch288 EGPA
+
+Q: Proportion of EGPA with renal involvement?
+A: About 25% (proteinuria, GN, renal insufficiency)
+T: ch288 EGPA
+
+C: EGPA eosinophilia is >{{c1::10%}} (up to 75%), present in >{{c2::80%}} at diagnosis, and falls within {{c3::24 h}} of steroids.
+T: ch288 EGPA
+
+Q: ANCA in EGPA?
+A: Positive in 1/3–2/3; mostly p-ANCA (anti-MPO)
+T: ch288 EGPA
+
+Q: CXR/CT in EGPA?
+A: Bilateral migratory patchy non-segmental infiltrates; CT subpleural ground-glass/consolidation; no cavitation
+T: ch288 EGPA
+
+Q: Mortality of untreated vs treated EGPA?
+A: Untreated: up to 50% die within 3 months. Treated: >70% 6-year survival
+T: ch288 EGPA
+
+Q: Poor prognostic organ involvement in EGPA and its treatment?
+A: Myocardial, GI, renal — higher steroids ± cyclophosphamide (reduces relapse)
+T: ch288 EGPA
+
+Q: Steroid-sparing biologic proven in EGPA?
+A: Mepolizumab (anti–IL-5) — reduces relapses
+T: ch288 EGPA
+
+Q: Does plasma exchange help EGPA?
+A: No additional benefit shown
+T: ch288 EGPA
+
+C: Hypereosinophilic syndrome = persistent eosinophilia >{{c1::1500/μL}} with end-organ damage and no secondary cause.
+T: ch288 HES
+
+Q: Fusion gene in myeloproliferative HES and treatment?
+A: FIP1L1-PDGFRA (4q12 deletion) — responds to imatinib
+T: ch288 HES
+
+Q: Lab clues to myeloproliferative HES?
+A: Raised B12 and tryptase, dysplastic eosinophils, anemia, thrombocytopenia, splenomegaly, marrow >80% cellular, spindle mast cells, myelofibrosis
+T: ch288 HES
+
+Q: Cardiac lesions in HES?
+A: Myocarditis, endomyocardial fibrosis, restrictive cardiomyopathy
+T: ch288 HES
+
+Q: Lung involvement rate and steroid response in HES?
+A: Lung in ~40%; fewer than half respond to steroids first-line; not ANCA associated
+T: ch288 HES
+
+Q: Clinical clue to ABPA in sputum?
+A: Brownish mucus plugs; asthma refractory to usual therapy (also complicates CF)
+T: ch288 ABPA
+
+Q: ABPA treatment in this chapter?
+A: Steroids tapered over 3–6 months; itraconazole/voriconazole for ~4 months; omalizumab, anti–IL-5 or anti–IL-4Rα in refractory cases
+T: ch288 ABPA
+
+Q: Is central bronchiectasis required to diagnose ABPA?
+A: No — classic but not necessary
+T: ch288 ABPA
+
+Q: Define Löffler syndrome and most common cause.
+A: Transient pulmonary infiltrates with eosinophilia from larvae migrating through lungs — most often Ascaris (also hookworm)
+T: ch288 infection
+
+Q: Danger of Strongyloides in steroid-treated patients?
+A: Fatal hyperinfection syndrome
+T: ch288 infection
+
+Q: Causes of tropical eosinophilia and treatment?
+A: Filariae (Wuchereria bancrofti/malayi) — diethylcarbamazine
+T: ch288 infection
+
+Q: Nonparasitic infections causing pulmonary eosinophilia?
+A: Coccidioidomycosis, paracoccidioidomycosis, basidiobolomycosis, tuberculosis
+T: ch288 infection
+
+Q: Most common cause of eosinophilic pulmonary infiltrates in the US?
+A: Drug reactions (NSAIDs, antibiotics)
+T: ch288 drugs
+
+
+# deck: Harrison Respi::289 Occupational and Environmental Lung Disease
+
+C: About {{c1::15–20%}} of adult asthma and COPD burden is attributed to occupational factors; about {{c2::10%}} of lung cancer.
+T: ch289
+
+Q: Test to detect an acute work-related bronchoconstrictive response?
+A: FEV1 before and after a work shift
+T: ch289
+
+Q: ILO radiograph pattern: silicosis/CWP vs asbestosis?
+A: Silicosis/CWP: small rounded opacities. Asbestosis: small linear (irregular) opacities
+T: ch289 ILO
+
+Q: How does the radiograph relate to impairment in rounded-opacity vs linear-opacity pneumoconioses?
+A: Rounded: CXR may look extensive with little impairment. Linear (asbestosis): CXR underestimates impairment until late
+T: ch289
+
+Q: Best imaging for asbestos pleural thickening and asbestosis?
+A: CT for pleural thickening; HRCT for asbestosis
+T: ch289
+
+Q: Water-soluble vs less soluble gases — site of injury?
+A: Soluble (ammonia, SO2): upper/proximal airways, irritation. Less soluble (NO2, phosgene): bronchioles/alveoli → chemical pneumonitis
+T: ch289
+
+C: Particles >{{c1::10–15 μm}} don't pass the nose/throat; coarse particles are {{c2::2.5–10 μm}}; fine <{{c3::2.5 μm}}; ultrafine <{{c4::0.1 μm}}.
+T: ch289 particles
+
+Q: Source of fine particles (<2.5 μm)?
+A: Fossil fuel combustion and high-temperature industrial processes
+T: ch289 particles
+
+Q: Why are ultrafine particles concerning?
+A: Largest number of particles; can enter the circulation and reach extrapulmonary sites (nanoparticles)
+T: ch289 particles
+
+Q: Types of asbestos?
+A: Chrysotile, amosite, anthophyllite, crocidolite
+T: ch289 asbestos
+
+Q: Name an example of community asbestos exposure.
+A: Libby, Montana — asbestos-contaminated vermiculite mine
+T: ch289 asbestos
+
+Q: Major health effects of asbestos?
+A: Pleural and pulmonary fibrosis, respiratory tract cancers, pleural and peritoneal mesothelioma
+T: ch289 asbestos
+
+Q: Minimum exposure duration before asbestosis appears?
+A: Usually at least 10 years
+T: ch289 asbestos
+
+Q: Mechanism of asbestos fibrosis?
+A: Oxidative injury — ROS from transition metals on fiber surfaces and from phagocytic cells
+T: ch289 asbestos
+
+Q: What do pleural plaques indicate?
+A: Past asbestos exposure only, not impairment (thickening/calcification of parietal pleura, lower zones, diaphragm, cardiac border)
+T: ch289 asbestos
+
+Q: CXR hallmark of asbestosis?
+A: Irregular/linear opacities in lower zones; shaggy heart border, ground glass
+T: ch289 asbestos
+
+Q: HRCT finding characteristic of asbestosis?
+A: Subpleural curvilinear lines 5–10 mm long parallel to the pleura, plus subpleural reticulation
+T: ch289 asbestos
+
+Q: PFT in asbestosis?
+A: Restrictive with ↓DLCO; may have mild obstruction from peribronchiolar fibrosis
+T: ch289 asbestos
+
+C: Asbestos-related lung cancer has a minimum latency of {{c1::15–19 years}}; asbestos and smoking interact {{c2::synergistically (more than additive)}}.
+T: ch289 asbestos
+
+Q: Is mesothelioma linked to smoking? Exposure needed?
+A: No smoking link; even 1–2 years of exposure up to 40 years earlier
+T: ch289 asbestos
+
+C: More than {{c1::80%}} of mesotheliomas are associated with asbestos; about {{c2::3000}} cases per year are diagnosed in the US.
+T: ch289 asbestos
+
+Q: Occupations causing silicosis?
+A: Mining, stonecutting, sandblasting, glass/cement manufacture, foundry, silica flour packing, granite quarrying
+T: ch289 silica
+
+Q: Two recent silicosis outbreaks?
+A: Sandblasting denim jeans; artificial stone (faux granite) countertops
+T: ch289 silica
+
+Q: Acute silicosis — exposure, pathology and HRCT?
+A: Heavy exposure for as little as 10 months; resembles pulmonary alveolar proteinosis; "crazy paving" on HRCT
+T: ch289 silica
+
+Q: Treatment that helps acute silicosis?
+A: Whole-lung lavage (symptomatic relief, slows progression)
+T: ch289 silica
+
+Q: Simple chronic silicosis features?
+A: Small rounded upper-lobe opacities after 15–20 years, usually without impairment
+T: ch289 silica
+
+C: Eggshell calcification of hilar nodes occurs in up to {{c1::20%}} of silicosis.
+T: ch289 silica
+
+Q: Define complicated silicosis and PMF.
+A: Coalescent upper-zone masses >1 cm; when very large = progressive massive fibrosis (restrictive + obstructive impairment)
+T: ch289 silica
+
+Q: Infections increased in silicosis and why?
+A: TB, atypical mycobacteria, fungi — silica impairs alveolar macrophages; latent TB treated longer
+T: ch289 silica
+
+Q: Autoimmune disorders associated with silica?
+A: Rheumatoid arthritis, scleroderma
+T: ch289 silica
+
+Q: IARC classification of silica?
+A: Probable lung carcinogen
+T: ch289 silica
+
+Q: Which silicates may be contaminated with asbestos?
+A: Talc and vermiculite
+T: ch289 silica
+
+C: Simple CWP occurs in about {{c1::10%}} of all coal miners and up to {{c2::50%}} of anthracite miners with >20 years at the coal face.
+T: ch289 CWP
+
+Q: Complicated CWP definition?
+A: Nodules ≥1 cm in upper lungs; may progress to PMF with premature death
+T: ch289 CWP
+
+Q: Caplan syndrome?
+A: Pneumoconiotic nodules plus seropositive rheumatoid arthritis (CWP, also silicosis)
+T: ch289 CWP
+
+Q: Disease chronic beryllium disease mimics?
+A: Sarcoidosis (chronic granulomatous disease)
+T: ch289 beryllium
+
+Q: Test distinguishing CBD from sarcoidosis?
+A: Beryllium lymphocyte proliferation test (BeLPT) — blood or BAL lymphocyte proliferation to beryllium
+T: ch289 beryllium
+
+Q: How is CBD diagnosed?
+A: Beryllium sensitization (BeLPT) plus non-caseating granulomas/mononuclear infiltrate on transbronchial biopsy
+T: ch289 beryllium
+
+Q: Genetic susceptibility to CBD?
+A: HLA-DP alleles with glutamic acid at position 69 of the β chain
+T: ch289 beryllium
+
+Q: Industries with beryllium exposure?
+A: Alloys, ceramics, high-tech electronics, nuclear, aerospace
+T: ch289 beryllium
+
+Q: Hard metal (tungsten carbide) disease — agent and pathology?
+A: Cobalt — giant cell interstitial pneumonitis and occupational asthma
+T: ch289 metals
+
+Q: Metals causing sarcoid-like reaction?
+A: Aluminum and titanium dioxide (rarely)
+T: ch289 metals
+
+Q: Byssinosis — exposure and classic symptom?
+A: Cotton, flax, hemp, jute dust (+ endotoxin); "Monday chest tightness" with fall in FEV1 over the shift
+T: ch289 organic
+
+Q: Required surveillance in cotton dust workers?
+A: Pre- and post-shift spirometry (OSHA)
+T: ch289 organic
+
+Q: Grain dust disease presentation?
+A: Like smokers' COPD: cough, mucus, wheeze, ↓FEV1 and FEV1/FVC; additive with smoking; endotoxin role
+T: ch289 organic
+
+Q: Acute farmer's lung presentation?
+A: 4–8 h after moldy hay exposure: fever, chills, malaise, cough, dyspnea without wheeze
+T: ch289 organic
+
+Q: Main toxins in smoke inhalation from burning plastics?
+A: Carbon monoxide, cyanide, hydrochloric acid
+T: ch289 toxic
+
+Q: Low-molecular-weight agents with high risk of occupational asthma?
+A: Diisocyanates (polyurethanes), aromatic amines and acid anhydrides (epoxies)
+T: ch289 toxic
+
+Q: Polymer fume fever cause?
+A: Heated fluoropolymers (Teflon)
+T: ch289 toxic
+
+Q: Metal fume fever cause and course?
+A: Zinc oxide fumes (welding galvanized steel); flu-like, starts hours after work, resolves in 24 h, recurs on re-exposure
+T: ch289 toxic
+
+Q: Nylon flock exposure causes? Diacetyl exposure causes?
+A: Nylon flock: lymphocytic bronchiolitis. Diacetyl (microwave popcorn butter flavor): bronchiolitis obliterans
+T: ch289 toxic
+
+Q: Nitrogen dioxide acute toxicity?
+A: Cough, dyspnea, pulmonary edema delayed 4–12 h; bronchiolitis obliterans 2–6 weeks later (silo filler's)
+T: ch289 toxic
+
+Q: Phosgene acute effect?
+A: Delayed bronchiolitis and pulmonary edema
+T: ch289 toxic
+
+Q: Hydrogen sulfide acute effect?
+A: Tachypnea then respiratory arrest, lactic acidosis, pulmonary edema, death
+T: ch289 toxic
+
+Q: Cadmium fumes acute and chronic effects?
+A: Acute: ARDS. Chronic: COPD
+T: ch289 toxic
+
+Q: Formaldehyde chronic cancer risk?
+A: Nasopharyngeal cancer
+T: ch289 toxic
+
+Q: Respiratory effects of World Trade Center dust?
+A: Cough, wheeze, phlegm (alkaline cement dust), accelerated lung function decline; concern for granulomatous ILD
+T: ch289
+
+Q: Occupational respiratory carcinogens besides asbestos?
+A: Arsenic, chromium, nickel, bis-chloromethyl ether, PAHs (coke ovens, diesel), silica, radon/uranium, mustard gas, vinyl chloride, secondhand smoke
+T: ch289 carcinogens
+
+Q: Impairment vs disability?
+A: Impairment = physiologic dysfunction (physician-assessed). Disability = reduced ability to work, includes nonmedical factors
+T: ch289 disability
+
+Q: Tests used for respiratory impairment rating?
+A: Spirometry and DLCO first; cardiopulmonary exercise test (VO2max) if discordant; methacholine for asthma
+T: ch289 disability
+
+Q: EPA criteria air pollutants?
+A: Sulfur dioxide, particulate matter, nitrogen dioxide, ozone, lead, carbon monoxide
+T: ch289 pollution
+
+Q: How is ozone formed?
+A: Nitrogen oxides + volatile organic compounds from exhaust react with sunlight
+T: ch289 pollution
+
+Q: Mechanism of fine particle cardiopulmonary harm?
+A: Oxidative stress → local lung injury/inflammation → autonomic and systemic inflammatory responses
+T: ch289 pollution
+
+C: Secondhand smoke increases relative risk of lung cancer and cardiopulmonary disease by about {{c1::25%}}.
+T: ch289 indoor
+
+Q: Radon decay chain?
+A: Uranium-238 → radium-226 → radon-222
+T: ch289 indoor
+
+Q: Why is radon worse in smokers' homes?
+A: Radon progeny attach to inhaled smoke particles
+T: ch289 indoor
+
+C: Household air pollution from solid fuels causes about {{c1::2.7%}} of global DALYs; about {{c2::40%}} of the world uses solid fuel.
+T: ch289 indoor
+
+Q: Diseases attributed to household biomass smoke?
+A: Child acute lower respiratory infections, COPD and lung cancer in women, cardiovascular disease in men; chronic bronchitis, ILD
+T: ch289 indoor
+
+Q: Histology of biomass smoke ILD?
+A: Anthracitic pigment along alveolar septa, dust macules, fibroblasts with carbon-laden macrophages
+T: ch289 indoor
+
+
+# deck: Harrison Respi::290 Bronchiectasis
+
+Q: Define bronchiectasis.
+A: Irreversible airway dilation, focal or diffuse
+T: ch290
+
+C: Classic morphologic types of bronchiectasis: {{c1::cylindrical (tubular) — most common}}, {{c2::varicose}} and {{c3::cystic}}.
+T: ch290
+
+Q: Causes of focal bronchiectasis?
+A: Airway obstruction — extrinsic (nodes, tumor) or intrinsic (tumor, foreign body, stenosis, bronchial atresia)
+T: ch290 etiology
+
+Q: Upper-lobe predominant bronchiectasis — causes?
+A: Cystic fibrosis; post-radiation fibrosis (radiation port)
+T: ch290 distribution
+
+Q: Lower-lobe predominant bronchiectasis — causes?
+A: Recurrent aspiration (e.g. scleroderma esophagus), end-stage fibrosis (traction, IPF), immunodeficiency (hypogammaglobulinemia)
+T: ch290 distribution
+
+Q: Mid-lung predominant bronchiectasis — causes?
+A: Nontuberculous mycobacteria (MAC) and primary ciliary dyskinesia (immotile cilia)
+T: ch290 distribution
+
+Q: Central-airway predominant bronchiectasis — causes?
+A: ABPA; congenital cartilage deficiency — Mounier-Kuhn syndrome (tracheobronchomegaly) and Williams-Campbell syndrome
+T: ch290 distribution
+
+C: In case series, {{c1::25–50%}} of bronchiectasis referrals are idiopathic.
+T: ch290 etiology
+
+Q: Typical patient with MAC-related bronchiectasis?
+A: Nonsmoking woman >50 years
+T: ch290 epidemiology
+
+Q: Sex distribution of bronchiectasis?
+A: More common in women; incidence rises with age
+T: ch290 epidemiology
+
+Q: Ways TB causes bronchiectasis?
+A: Extrinsic compression by granulomatous nodes, broncholithiasis (calcified node eroding into airway), parenchymal destruction in reactivation TB
+T: ch290 etiology
+
+Q: What is the vicious cycle hypothesis?
+A: Impaired clearance/infection susceptibility → microbial colonization → chronic inflammation → airway wall damage → further impaired clearance
+T: ch290 pathogenesis
+
+Q: Organism with a special propensity to colonize damaged airways?
+A: Pseudomonas aeruginosa
+T: ch290 pathogenesis
+
+Q: Single severe infections proposed to cause bronchiectasis?
+A: Bordetella pertussis, Mycoplasma pneumoniae pneumonia
+T: ch290 pathogenesis
+
+Q: Classic pathology of bronchiectasis?
+A: Small airway wall inflammation and large airway wall destruction/dilation with loss of elastin, smooth muscle and cartilage
+T: ch290 pathology
+
+Q: Genetic antiprotease deficiency associated with bronchiectasis and emphysema?
+A: α1-antitrypsin deficiency
+T: ch290
+
+Q: Autoimmune conditions causing noninfectious bronchiectasis?
+A: Rheumatoid arthritis, Sjögren's, inflammatory bowel disease
+T: ch290 etiology
+
+Q: Most common clinical presentation of bronchiectasis?
+A: Persistent productive cough with thick tenacious sputum; crackles, wheeze, sometimes clubbing; mild–moderate obstruction on PFT
+T: ch290 clinical
+
+Q: How are exacerbations of bronchiectasis recognized?
+A: Increased sputum volume and purulence (fever and new infiltrate may be absent)
+T: ch290 clinical
+
+Q: CXR sign of bronchiectasis?
+A: "Tram tracks" (dilated airways); CXR lacks sensitivity
+T: ch290 diagnosis
+
+Q: Imaging of choice to confirm bronchiectasis?
+A: Chest CT
+T: ch290 diagnosis
+
+C: Signet-ring sign: airway diameter at least {{c1::1.5 times}} the adjacent vessel.
+T: ch290 CT
+
+Q: CT features of bronchiectasis?
+A: Signet ring, tram tracks, lack of bronchial tapering (airways within 1 cm of pleura), wall thickening, tree-in-bud (inspissated secretions), cysts
+T: ch290 CT
+
+Q: Essential test for focal bronchiectasis?
+A: Bronchoscopy to exclude tumor or foreign body
+T: ch290 workup
+
+Q: First etiology to exclude in diffuse bronchiectasis and the test?
+A: Cystic fibrosis — sweat chloride
+T: ch290 workup
+
+Q: Workup for diffuse bronchiectasis?
+A: Sputum Gram/AFB/fungal cultures (BAL if negative), CBC, immunoglobulins, HIV, sweat chloride, α1AT level, ciliary brush/biopsy, genetics, RF/rheum serology, ABPA tests, swallow study
+T: ch290 workup
+
+Q: Pathogens commonly isolated in bronchiectasis exacerbations and duration of antibiotics?
+A: H. influenzae and P. aeruginosa; at least 7–10 days, up to 14 days
+T: ch290 treatment
+
+Q: Criteria for true NTM lung infection?
+A: Symptoms + imaging plus ≥2 positive sputum cultures, or ≥1 positive BAL, or biopsy with granuloma/AFB + 1 positive sputum, or positive pleural/sterile site culture
+T: ch290 NTM
+
+Q: Regimen for macrolide-sensitive MAC in HIV-negative patients?
+A: Macrolide + rifampin + ethambutol (do macrolide susceptibility testing)
+T: ch290 NTM
+
+Q: Airway clearance measures in bronchiectasis?
+A: Hydration, mucolytics, bronchodilators, hypertonic saline, chest physiotherapy (postural drainage, percussion, flutter valve, HFCWO vest), pulmonary rehab
+T: ch290 treatment
+
+Q: Why is DNase not used in non-CF bronchiectasis?
+A: Lack of efficacy and potential harm (recommended only in CF)
+T: ch290 treatment
+
+Q: Effect of inhaled steroids in bronchiectasis?
+A: Less dyspnea and sputum, less β-agonist use, but no change in lung function or exacerbations
+T: ch290 treatment
+
+Q: When are systemic steroids used in bronchiectasis?
+A: ABPA (plus itraconazole) or active autoimmune disease (RA, Sjögren's)
+T: ch290 treatment
+
+Q: Options for refractory bronchiectasis?
+A: Surgical resection of focal suppurative area; lung transplantation in advanced disease
+T: ch290 treatment
+
+Q: Management of massive hemoptysis in bronchiectasis?
+A: Intubation, identify bleeding source, protect nonbleeding lung, bronchial artery embolization, surgery if severe
+T: ch290 complications
+
+Q: Organism associated with worse prognosis in bronchiectasis?
+A: Pseudomonas aeruginosa colonization
+T: ch290 prognosis
+
+C: FEV1 declines about {{c1::50–55 mL/year}} in non-CF bronchiectasis vs {{c2::20–30 mL/year}} in healthy controls.
+T: ch290 prognosis
+
+Q: Preventive measures in bronchiectasis?
+A: Immunoglobulin replacement if deficient, influenza and pneumococcal vaccines, smoking cessation
+T: ch290 prevention
+
+Q: When are suppressive antibiotics considered?
+A: Recurrent exacerbations (≥3 per year) after acute infection resolves
+T: ch290 prevention
+
+Q: Suppressive antibiotic strategies?
+A: Oral antibiotic 1–2 weeks/month, rotating orals, macrolide daily or 3×/week, inhaled aminoglycoside 30 days on/off, intermittent IV "clean-outs"
+T: ch290 prevention
+
+Q: Benefit and risk of long-term macrolides in non-CF bronchiectasis?
+A: Fewer exacerbations, less sputum, slower FEV1 decline; risk of macrolide resistance (especially NTM)
+T: ch290 macrolides
+
+Q: What must be done before starting chronic macrolides?
+A: Rule out NTM infection and get ECG to exclude prolonged QT
+T: ch290 macrolides
+
+
+# deck: Harrison Respi::291 Cystic Fibrosis
+
+Q: Inheritance and basic defect in cystic fibrosis?
+A: Autosomal recessive; CFTR — an apical epithelial anion channel regulating volume/composition of exocrine secretions
+T: ch291
+
+Q: Ions conducted by CFTR and how gating works?
+A: Chloride and bicarbonate (passive); ATP hydrolysis drives open/closed gating — not active transport
+T: ch291 CFTR
+
+C: CFTR is about {{c1::1480}} amino acids long.
+T: ch291 CFTR
+
+Q: Main cause of CF morbidity and mortality?
+A: Pulmonary disease
+T: ch291
+
+Q: Bacteria routinely cultured from CF sputum?
+A: Staphylococcus aureus, Haemophilus influenzae, Pseudomonas aeruginosa
+T: ch291 micro
+
+Q: How does P. aeruginosa adapt in CF lungs?
+A: Same strain persists lifelong and becomes mucoid (alginate) — poor prognosis
+T: ch291 micro
+
+Q: Pancreatic pathology in CF?
+A: Duct obstruction by concretions, fibrosis/fatty replacement, cysts, acinar loss → exocrine insufficiency
+T: ch291 pancreas
+
+Q: Newborn screening test reflecting pancreatic damage?
+A: Blood immunoreactive trypsinogen (IRT)
+T: ch291 diagnosis
+
+C: CF-related diabetes affects more than {{c1::30%}} of adults with CF.
+T: ch291 pancreas
+
+C: Multilobular cirrhosis occurs in {{c1::4–15%}} of CF; meconium ileus in {{c2::10–20%}} of newborns.
+T: ch291 GI
+
+Q: Intestinal obstruction in older CF patients?
+A: Distal intestinal obstruction syndrome (DIOS)
+T: ch291 GI
+
+C: About {{c1::99%}} of males with CF are infertile due to {{c2::absence/involution of the vas deferens}}, with normal spermatogenesis.
+T: ch291 reproductive
+
+Q: How can men with CF have children?
+A: In vitro fertilization (sperm retrieval)
+T: ch291 reproductive
+
+Q: Significance of sinusitis in CF?
+A: Present radiographically in most; sinuses act as a reservoir of the same lower airway organisms
+T: ch291
+
+Q: How does CFTR dysfunction cause mucociliary failure?
+A: Depleted periciliary fluid layer → ciliary collapse → mucus not cleared
+T: ch291 pathogenesis
+
+Q: Nature of airway inflammation in CF?
+A: Intense neutrophilic inflammation (proteases, oxidants) driven by chronic infection → remodeling, bronchiectasis
+T: ch291 pathogenesis
+
+C: More than {{c1::1600}} CFTR mutations are known; the resource {{c2::CFTR2}} identifies disease-causing variants.
+T: ch291 genetics
+
+Q: Molecular defect of F508del?
+A: Deletion of phenylalanine at 508 → misfolding, ER retention and proteasomal degradation (class II)
+T: ch291 genetics
+
+C: F508del accounts for about {{c1::70%}} of CF alleles in the US, and about {{c2::90%}} of US patients carry at least one copy.
+T: ch291 genetics
+
+Q: G551D — class and defect?
+A: Class III gating defect — reaches membrane but can't open; ~4% of CF patients
+T: ch291 genetics
+
+Q: Class I CFTR mutations (examples)?
+A: No synthesis — nonsense mutations G542X, R553X, W1282X (W1282X common in Ashkenazi Jews/Israel)
+T: ch291 genetics
+
+C: CFTR mutation classes: I {{c1::no synthesis}}; II {{c2::defective maturation/degradation}}; III {{c3::defective gating}}; IV {{c4::defective conductance}}; V {{c5::reduced transcripts (splicing/promoter)}}; VI {{c6::accelerated turnover}}.
+T: ch291 genetics
+
+Q: Main diagnostic tests for CF today?
+A: Newborn screening, confirmed by CFTR mutation analysis and sweat chloride (pilocarpine iontophoresis)
+T: ch291 diagnosis
+
+Q: Why is sweat chloride high in CF?
+A: Sweat ducts fail to reabsorb chloride via CFTR (sweat is not hyperviscous)
+T: ch291 diagnosis
+
+Q: Tests when genotype and sweat test are inconclusive?
+A: Nasal potential difference (↑sodium-dependent voltage, no isoproterenol-induced chloride secretion); rectal biopsy CFTR function
+T: ch291 diagnosis
+
+Q: Classic childhood presentation of CF (pre-screening)?
+A: Chronic productive cough, malabsorption with steatorrhea, failure to thrive
+T: ch291 clinical
+
+C: CF incidence: about 1 in {{c1::3300}} whites, 1 in {{c2::10,000}} African Americans, 1 in {{c3::33,000}} Asians.
+T: ch291 epidemiology
+
+C: Pancreatic insufficiency is clinically evident in about {{c1::90%}} of CF patients.
+T: ch291 pancreas
+
+Q: Is CFTR genotype a good predictor of lung prognosis?
+A: No — predicts pancreatic insufficiency but poorly predicts respiratory course
+T: ch291 genetics
+
+Q: CFTR-related forme frustes?
+A: Isolated congenital bilateral absence of vas deferens; isolated pancreatitis
+T: ch291
+
+Q: Ivacaftor — class and target?
+A: CFTR potentiator (increases channel opening); G551D gating mutation (and 96 other variants)
+T: ch291 modulators
+
+Q: Unique effect of ivacaftor never seen with earlier therapies?
+A: Reduces/normalizes sweat chloride
+T: ch291 modulators
+
+Q: CFTR correctors and their action?
+A: Lumacaftor, tezacaftor, elexacaftor — improve F508del folding and trafficking to the cell surface
+T: ch291 modulators
+
+Q: Triple combination therapy (TCT) and eligibility?
+A: Elexacaftor + tezacaftor + ivacaftor — any patient with ≥1 F508del allele (>90% of CF)
+T: ch291 modulators
+
+C: TCT improved FEV1 by about {{c1::14%}} predicted in F508del/minimal-function patients.
+T: ch291 modulators
+
+Q: Monitoring needed on TCT?
+A: Liver function tests and CYP3A drug interactions
+T: ch291 modulators
+
+Q: Percentage of US CF patients homozygous for F508del?
+A: About 45%
+T: ch291 genetics
+
+Q: Standard chronic CF outpatient therapy?
+A: Pancreatic enzymes, nutrition, anti-inflammatories, bronchodilators, oral/inhaled antibiotics, dornase alfa, hypertonic saline, chest physiotherapy, vitamin D/calcium
+T: ch291 management
+
+Q: Mechanism of dornase alfa and hypertonic saline?
+A: DNase degrades DNA that thickens mucus; hypertonic saline deepens periciliary layer and mobilizes secretions
+T: ch291 management
+
+Q: Poor prognostic sputum organisms in CF?
+A: Burkholderia cepacia complex, mucoid P. aeruginosa, atypical mycobacteria, MRSA
+T: ch291 micro
+
+Q: Inpatient antibiotic regimen for CF exacerbation?
+A: Aminoglycoside + β-lactam for at least 14 days (max FEV1 gain by 8–10 days)
+T: ch291 exacerbation
+
+C: ABPA occurs in about {{c1::5%}} of CF patients.
+T: ch291
+
+Q: FEV1 threshold for lung transplant referral in CF and median post-transplant survival?
+A: FEV1 <30% predicted (earlier if pulmonary hypertension); median survival >9 years
+T: ch291 transplant
+
+Q: Median CF survival in the US?
+A: More than 45 years (into the fourth decade and beyond)
+T: ch291 prognosis
+
+
+# deck: Harrison Respi::292 COPD
+
+Q: Harrison/GOLD definition of COPD?
+A: Persistent respiratory symptoms and airflow obstruction, usually after noxious exposures (cigarette smoke, biomass); includes emphysema, chronic bronchitis and small airway disease
+T: ch292
+
+Q: Define emphysema, chronic bronchitis and small airway disease.
+A: Emphysema: anatomic destruction/enlargement of gas-exchanging airspaces. Chronic bronchitis: clinical chronic cough and phlegm. Small airway disease: narrowed, fewer small bronchioles
+T: ch292
+
+Q: Four domains of the COPDGene multidimensional diagnosis?
+A: Environmental exposure, respiratory symptoms, imaging abnormalities, physiologic abnormalities
+T: ch292
+
+C: COPD is the {{c1::fourth}} leading cause of death in the US; about {{c2::250 million}} people have COPD globally.
+T: ch292 epidemiology
+
+Q: Hallmark of small airway pathology in COPD?
+A: Extensive small airway destruction (narrowed by cells, mucus, fibrosis and lost in number)
+T: ch292 pathogenesis
+
+Q: Four interrelated events in emphysema pathogenesis?
+A: (1) Smoke-induced inflammatory/immune cell recruitment, (2) proteinase damage to matrix, (3) structural cell death (oxidants, senescence, loss of matrix attachment), (4) disordered repair of elastin/matrix
+T: ch292 pathogenesis
+
+Q: What is the elastase:antielastase hypothesis?
+A: Balance of elastin-degrading enzymes vs inhibitors determines lung destruction; based on α1AT deficiency and elastase-induced emphysema in animals (mid-1960s)
+T: ch292 pathogenesis
+
+Q: Antioxidant pathway molecules implicated in emphysema?
+A: NRF2 (transcription factor) and SOD3
+T: ch292 pathogenesis
+
+Q: How does oxidant inactivation of HDAC2 promote COPD inflammation?
+A: Opens chromatin exposing NF-κB sites → MMPs, IL-8, TNF-α → neutrophil recruitment
+T: ch292 pathogenesis
+
+Q: Role of CD8+ T cells in emphysema?
+A: Release IP-10 (CXCL10) → macrophages produce macrophage elastase (MMP-12)
+T: ch292 pathogenesis
+
+Q: Matrix fragments that act as chemokines in COPD?
+A: Elastin fragments (macrophage chemokine), proline-glycine-proline from collagen (neutrophil chemokine)
+T: ch292 pathogenesis
+
+Q: Evidence for autoimmunity in COPD?
+A: Increased B cells and lymphoid follicles around airways; antibodies to elastin fragments and to epithelium
+T: ch292 pathogenesis
+
+Q: Cell death mechanisms in emphysema?
+A: Ceramide excess, Rtp801 inhibition of mTOR, cellular senescence ("premature lung aging")
+T: ch292 pathogenesis
+
+Q: Why is repair ineffective in emphysema?
+A: Smoke impairs macrophage uptake of apoptotic cells (efferocytosis); adult lung can't re-initiate alveolar septation
+T: ch292 pathogenesis
+
+Q: Main pathology in early (GOLD 1–2) vs advanced (GOLD 3–4) COPD?
+A: Early: medium/small airway disease with little emphysema. Advanced: extensive emphysema
+T: ch292 pathology
+
+Q: Large airway changes causing chronic bronchitis?
+A: Mucus gland enlargement and goblet cell hyperplasia (not directly related to obstruction); squamous metaplasia
+T: ch292 pathology
+
+Q: Potent mucus secretagogue independent of its proteolytic activity?
+A: Neutrophil elastase
+T: ch292 pathology
+
+C: The major site of increased resistance in COPD is airways ≤{{c1::2 mm}} in diameter.
+T: ch292 pathology
+
+Q: Cell replaced by goblet cells in COPD small airways?
+A: Surfactant-secreting Club cells
+T: ch292 pathology
+
+Q: Centrilobular emphysema — features?
+A: Most associated with smoking; starts at respiratory bronchioles; upper lobes and superior segments of lower lobes; often focal
+T: ch292 emphysema types
+
+Q: Panlobular emphysema — features?
+A: Evenly enlarged airspaces across acini; α1AT deficiency; lower lobes
+T: ch292 emphysema types
+
+C: Paraseptal emphysema occurs in {{c1::10–15%}} of cases, along pleural margins, often with airway inflammation and centrilobular emphysema.
+T: ch292 emphysema types
+
+Q: Typical bronchodilator response of FEV1 in COPD?
+A: Seldom large; improvements up to 15% are common
+T: ch292 physiology
+
+Q: Why does hyperinflation help airflow?
+A: Higher lung volume increases elastic recoil and airway caliber, lowering resistance
+T: ch292 physiology
+
+Q: Four adverse effects of hyperinflation on the diaphragm?
+A: Reduced zone of apposition, shortened fibers (less pressure), more tension needed, chest wall beyond resting volume (works against recoil)
+T: ch292 physiology
+
+C: PaO2 usually stays near normal until FEV1 falls below {{c1::50%}} predicted; PaCO2 rises usually only when FEV1 is <{{c2::25%}}.
+T: ch292 gas exchange
+
+Q: When does cor pulmonale typically develop in COPD?
+A: FEV1 <25% predicted with chronic hypoxemia (PaO2 <55 mmHg)
+T: ch292 gas exchange
+
+Q: Main mechanism of hypoxemia in COPD and its implication?
+A: V/Q mismatch (minimal shunt) — corrects with modest O2; if not, look for another cause
+T: ch292 gas exchange
+
+Q: How much FEV1 variability does pack-years explain?
+A: Only about 15%
+T: ch292 risk factors
+
+Q: Asthma/airway hyperresponsiveness and COPD risk?
+A: Both are risk factors; childhood asthmatics with low early lung function more often meet COPD criteria in early adulthood
+T: ch292 risk factors
+
+Q: Occupational exposures linked to chronic airflow obstruction?
+A: Coal mining, gold mining, cotton textile dust (coal dust → emphysema even in nonsmokers)
+T: ch292 risk factors
+
+Q: Major non-smoking COPD risk in women in some countries?
+A: Biomass fuel smoke from cooking
+T: ch292 risk factors
+
+Q: Gene encoding α1-antitrypsin?
+A: SERPINA1 (PI locus)
+T: ch292 AATD
+
+Q: α1AT alleles M, S, Z?
+A: M: normal level. S: slightly reduced. Z: markedly reduced; PiZ (ZZ or Z-null) = most common severe deficiency
+T: ch292 AATD
+
+C: About {{c1::1%}} of COPD patients have severe α1AT deficiency; about 1 in {{c2::3000}} in the US inherit it.
+T: ch292 AATD
+
+Q: Factors increasing COPD risk in PiZ subjects?
+A: Smoking (main), asthma, male sex
+T: ch292 AATD
+
+Q: Risk and treatment for PiMZ heterozygotes?
+A: Smokers have increased COPD risk; augmentation therapy NOT recommended (levels ~60% of normal)
+T: ch292 AATD
+
+Q: Important COPD GWAS loci?
+A: HHIP (chr 4), chr 15 nicotinic receptor cluster with IREB2, FAM13A (>80 loci total)
+T: ch292 genetics
+
+Q: Three paths to low FEV1 in the lung function trajectory model?
+A: Reduced growth with normal decline, early start of decline, accelerated decline after normal growth
+T: ch292 natural history
+
+Q: In which COPD stage is absolute annual FEV1 loss highest?
+A: Mild COPD (lowest in very severe)
+T: ch292 natural history
+
+Q: What is PRISm?
+A: Preserved ratio–impaired spirometry: low FEV1 with normal FEV1/FVC — airway-predominant pattern that may jump to GOLD 3–4
+T: ch292 natural history
+
+Q: Three most common symptoms of COPD?
+A: Cough, sputum production, exertional dyspnea
+T: ch292 clinical
+
+Q: Which activities are especially hard for COPD patients?
+A: Arm work at or above shoulder level (bracing the arms helps)
+T: ch292 clinical
+
+Q: What is Hoover's sign?
+A: Paradoxical inward movement of the lower rib cage on inspiration due to flattened diaphragm
+T: ch292 clinical
+
+Q: Do "pink puffer" and "blue bloater" reliably distinguish emphysema and bronchitis?
+A: No — most patients have both; examination doesn't reliably differentiate
+T: ch292 clinical
+
+Q: Significance of clubbing in a COPD patient?
+A: Not a feature of COPD — search for another cause, most likely lung cancer
+T: ch292 clinical
+
+Q: Cachexia in COPD — causes and significance?
+A: Poor intake and high TNF-α; independent poor prognostic factor
+T: ch292 clinical
+
+C: GOLD stages (FEV1/FVC <0.7): I FEV1 ≥{{c1::80%}}; II {{c2::50–79%}}; III {{c3::30–49%}}; IV <{{c4::30%}}.
+T: ch292 GOLD
+
+Q: What does BODE stand for?
+A: Body mass index, Obstruction (FEV1), Dyspnea, Exercise capacity — better mortality predictor than FEV1
+T: ch292 prognosis
+
+C: pH falls by about {{c1::0.08}} per 10 mmHg PaCO2 rise acutely and {{c2::0.03}} chronically.
+T: ch292 ABG
+
+Q: Definitive test for presence and pattern of emphysema?
+A: Chest CT
+T: ch292 imaging
+
+Q: Who should be tested for α1AT deficiency and how?
+A: All COPD and asthma with chronic obstruction; serum level first, then PI typing (isoelectric focusing), genotyping/sequencing
+T: ch292 AATD
+
+Q: Three interventions shown to improve survival in COPD?
+A: Smoking cessation, oxygen in chronic hypoxemia, LVRS in selected emphysema (also triple inhaled therapy in selected patients)
+T: ch292 treatment
+
+Q: Pharmacotherapies for smoking cessation?
+A: Nicotine replacement, bupropion, varenicline (nicotinic receptor partial agonist)
+T: ch292 treatment
+
+Q: Name long-acting muscarinic antagonists used in COPD.
+A: Tiotropium, aclidinium, glycopyrronium/glycopyrrolate, umeclidinium, revefenacin
+T: ch292 drugs
+
+Q: LAMA vs LABA for exacerbation reduction in COPD?
+A: LAMA reduces exacerbations more than LABA
+T: ch292 drugs
+
+Q: GOLD groups A–D criteria?
+A: Symptoms: mMRC 0–1/CAT <10 (low) vs mMRC ≥2/CAT ≥10 (high). Risk: ≥2 exacerbations or ≥1 hospitalization = high. A low/low, B high symptoms, C high risk, D both
+T: ch292 GOLD
+
+Q: Initial treatment by GOLD group?
+A: A: a bronchodilator. B: LABA or LAMA. C: LAMA. D: LAMA, or LAMA+LABA (CAT >20), or ICS+LABA (eos ≥300)
+T: ch292 GOLD
+
+Q: Blood eosinophil levels and ICS benefit in COPD?
+A: <100/μL: no benefit; benefit increases above 100 (≥300 strongest)
+T: ch292 ICS
+
+Q: Is ICS used alone in COPD? Side effects?
+A: Never alone; oral candidiasis, pneumonia, possible bone loss and cataracts
+T: ch292 ICS
+
+Q: Indication for ICS trial in COPD?
+A: ≥2 exacerbations/year or 1 hospitalization (less benefit in current smokers)
+T: ch292 ICS
+
+Q: Is chronic oral steroid recommended in COPD?
+A: No — unfavorable risk/benefit (tapering off ~10 mg prednisone caused no harm)
+T: ch292 steroids
+
+Q: Roflumilast — class, indication, side effects?
+A: PDE4 inhibitor; severe COPD (FEV1 <50%) with chronic bronchitis and exacerbations; nausea, diarrhea, weight loss
+T: ch292 drugs
+
+Q: Chronic azithromycin in COPD — effect and who benefits most?
+A: Fewer exacerbations (HR 0.73); older, milder GOLD stages, former smokers; little benefit in current smokers
+T: ch292 drugs
+
+Q: Only pharmacologic therapy proven to decrease COPD mortality?
+A: Supplemental oxygen in resting hypoxemia
+T: ch292 oxygen
+
+C: Long-term O2 indication: resting SaO2 ≤{{c1::88%}}, or ≤{{c2::89%}} with pulmonary hypertension, right heart failure or erythrocytosis.
+T: ch292 oxygen
+
+Q: Does O2 help moderate resting or exercise-only hypoxemia?
+A: No mortality benefit (LOTT trial)
+T: ch292 oxygen
+
+C: α1AT augmentation requires serum α1AT <{{c1::11 μM (~50 mg/dL)}}; given as a {{c2::weekly IV infusion}}.
+T: ch292 AATD
+
+Q: Who should NOT receive augmentation therapy?
+A: Severely deficient people with normal lung function and normal CT; PiMZ
+T: ch292 AATD
+
+Q: Vaccines for COPD?
+A: Annual influenza, pneumococcal, pertussis
+T: ch292 prevention
+
+Q: Benefits of pulmonary rehabilitation?
+A: Better quality of life, dyspnea, exercise capacity; fewer hospitalizations over 6–12 months
+T: ch292 rehab
+
+Q: Best LVRS candidates?
+A: Upper-lobe predominant emphysema with low post-rehabilitation exercise capacity
+T: ch292 LVRS
+
+C: LVRS is contraindicated (higher mortality) when FEV1 <{{c1::20%}} AND either homogeneous emphysema or DLCO <{{c2::20%}}.
+T: ch292 LVRS
+
+Q: COPD rank as lung transplant indication?
+A: Second leading indication
+T: ch292 transplant
+
+Q: Strongest predictor of COPD exacerbation?
+A: History of previous exacerbation
+T: ch292 exacerbation
+
+Q: Other predictors of exacerbations?
+A: Worse airflow obstruction, PA/aorta ratio >1 on CT, GERD
+T: ch292 exacerbation
+
+C: Bacteria are involved in >{{c1::50%}} of exacerbations, viruses in about {{c2::one-third}}, and no cause in {{c3::20–35%}}.
+T: ch292 exacerbation
+
+Q: Bacteria commonly implicated in COPD exacerbations?
+A: S. pneumoniae, H. influenzae, Moraxella catarrhalis, Chlamydia pneumoniae
+T: ch292 exacerbation
+
+Q: Is spirometry useful in managing COPD exacerbations?
+A: No (unlike asthma)
+T: ch292 exacerbation
+
+Q: Most common abnormal CXR findings in COPD exacerbations (~25%)?
+A: Pneumonia and congestive heart failure (also consider PE, pneumothorax)
+T: ch292 exacerbation
+
+Q: Steroid dose and duration for COPD exacerbation?
+A: Prednisolone 30–40 mg for 5–10 days (2 weeks as good as 8)
+T: ch292 exacerbation
+
+Q: Most common acute complication of steroids in exacerbation?
+A: Hyperglycemia
+T: ch292 exacerbation
+
+Q: O2 target in COPD exacerbation and effect on PaCO2?
+A: SaO2 ≥90%; may modestly raise PaCO2 mainly via V/Q changes, not reduced ventilation — don't withhold O2
+T: ch292 exacerbation
+
+Q: Benefits of NIV in COPD exacerbation with PaCO2 >45 mmHg?
+A: Reduced mortality, intubation, complications and length of stay
+T: ch292 NIV
+
+Q: Contraindications to NIPPV?
+A: Hemodynamic instability, impaired mental status, inability to cooperate, copious secretions, facial trauma/abnormality, extreme obesity, burns
+T: ch292 NIV
+
+Q: Ventilator considerations in COPD?
+A: Allow long expiratory time; watch auto-PEEP (makes triggering hard)
+T: ch292 ventilation
+
+C: In-hospital mortality of ventilated COPD patients is {{c1::17–30%}}; for ICU patients >65 years, 1-year mortality is {{c2::60%}}.
+T: ch292 prognosis
+
+C: After COPD hospitalization, about {{c1::20%}} are readmitted within 30 days, {{c2::45%}} within a year, and about {{c3::20%}} die within a year.
+T: ch292 prognosis
+
+
+# deck: Harrison Respi::293 Interstitial Lung Disease
+
+C: Diffuse parenchymal lung diseases comprise more than {{c1::200}} conditions.
+T: ch293
+
+Q: Usual presenting symptoms of ILD?
+A: Progressive exertional dyspnea and persistent dry cough
+T: ch293
+
+Q: Central tenet of ILD diagnosis?
+A: No single test is diagnostic — clinical, lab, imaging and pathology combined in a multidisciplinary discussion
+T: ch293 diagnosis
+
+Q: ILDs of known cause (examples)?
+A: Occupational (asbestosis, silicosis), drugs/radiation (methotrexate, amiodarone, nitrofurantoin, chemotherapy), CTD-related, exposures
+T: ch293 classification
+
+Q: ILDs of unknown cause?
+A: Idiopathic interstitial pneumonias, sarcoidosis, LAM, PAP, PLCH, pleuroparenchymal fibroelastosis
+T: ch293 classification
+
+C: Idiopathic interstitial pneumonias: {{c1::IPF}}, {{c2::NSIP}}, {{c3::RB-ILD}}, {{c4::DIP}}, {{c5::COP}}, {{c6::AIP}}, and LIP.
+T: ch293 classification
+
+Q: Most common forms of ILD?
+A: IPF, sarcoidosis, and CTD-associated ILD
+T: ch293
+
+Q: Age clues in ILD?
+A: IPF usually >60, rare <50. Sarcoid, CTD-ILD, LAM, PLCH present at 20–40
+T: ch293 history
+
+Q: Sex clues in ILD?
+A: LAM: young women. Most CTD-ILD: women (except RA-ILD: men). IPF and occupational ILD: men
+T: ch293 history
+
+Q: ILDs that can present acutely (days–weeks)?
+A: Eosinophilic pneumonia, AIP, HP, GPA, acute exacerbation of IPF
+T: ch293 history
+
+Q: Subacute ILD presentations suggest?
+A: Sarcoidosis, CTD-ILD, drug-induced ILD, COP
+T: ch293 history
+
+Q: Hemoptysis in ILD suggests?
+A: Diffuse alveolar hemorrhage (Goodpasture), GPA, LAM, or secondary infection
+T: ch293 history
+
+Q: ILD in which chest pain is not uncommon?
+A: Sarcoidosis
+T: ch293 history
+
+Q: Drugs causing ILD?
+A: Nitrofurantoin, amiodarone, bleomycin, methotrexate, azathioprine, rituximab, anti-TNF agents
+T: ch293 drugs
+
+C: Familial pulmonary fibrosis accounts for <{{c1::5%}} to {{c2::20%}} of pulmonary fibrosis.
+T: ch293 genetics
+
+Q: Strongest risk factor for IPF?
+A: A close relative with an idiopathic interstitial pneumonia
+T: ch293 genetics
+
+Q: ILDs where smoking is almost always present (causative)?
+A: Respiratory bronchiolitis-ILD and DIP (also PLCH)
+T: ch293 smoking
+
+C: About {{c1::three-quarters}} of IPF patients have a smoking history.
+T: ch293 IPF
+
+Q: Wheeze in ILD suggests?
+A: Sarcoidosis, HP, eosinophilic GPA
+T: ch293 exam
+
+Q: PFT pattern in ILD?
+A: Restriction (↓TLC, symmetric ↓FEV1 and FVC) and ↓DLCO (may come first)
+T: ch293 PFT
+
+Q: ILDs with an obstructive component?
+A: Sarcoidosis, HP, LAM
+T: ch293 PFT
+
+Q: PFT change that predicts mortality in ILD?
+A: Decline in serial FVC
+T: ch293 PFT
+
+Q: CXR pattern suggesting sarcoid vs IPF?
+A: Sarcoid: hilar nodes + central mid/upper-zone nodules. IPF: basal reticular pattern with small cysts
+T: ch293 imaging
+
+Q: Role of HRCT in ILD?
+A: Standard initial test; can be diagnostic (e.g. IPF/UIP), defines extent, honeycombing, coexisting emphysema/cancer, and biopsy site
+T: ch293 imaging
+
+Q: BAL findings that suggest specific ILD diagnoses?
+A: Progressively bloody serial lavage — DAH; eosinophils >25% — eosinophilic pneumonia; fat-laden macrophages — lipoid pneumonia
+T: ch293 bronchoscopy
+
+Q: Which ILDs can transbronchial biopsy diagnose confidently?
+A: Granulomatous diseases — sarcoidosis (with node biopsy) and HP; usually insufficient for IIPs
+T: ch293 bronchoscopy
+
+C: Surgical lung biopsy (VATS) for ILD carries short-term mortality up to about {{c1::5%}}, higher in IPF and acute presentations.
+T: ch293 biopsy
+
+C: IPF prevalence is about {{c1::50–200}} per 100,000; survival is about {{c2::50% at 3–5 years}}.
+T: ch293 IPF
+
+Q: HRCT features of UIP pattern?
+A: Subpleural reticulation, posterior basal predominance, honeycombing, traction bronchiectasis
+T: ch293 IPF
+
+Q: HRCT features that argue against UIP/IPF?
+A: Extensive ground glass, bronchovascular changes, micronodules, mosaic attenuation, upper-lung predominance
+T: ch293 IPF
+
+Q: Histopathology of UIP?
+A: Subpleural fibrosis with honeycombing, fibroblast foci, temporal and spatial heterogeneity (alternating with normal lung)
+T: ch293 IPF
+
+Q: What are fibroblast foci?
+A: Subepithelial collections of myofibroblasts and collagen
+T: ch293 IPF
+
+Q: Antifibrotic drugs for IPF and their effect?
+A: Pirfenidone and nintedanib (since 2014) — slow FVC decline; may improve survival
+T: ch293 IPF
+
+Q: Effect of immunosuppression in IPF?
+A: Associated with increased morbidity and mortality — avoid
+T: ch293 IPF
+
+Q: Typical patient with idiopathic NSIP?
+A: Nonsmoking woman in her fifties, often positive CTD serology
+T: ch293 NSIP
+
+C: Idiopathic NSIP 5-year survival is >{{c1::80%}}; {{c2::cellular}} NSIP has a better prognosis than {{c3::fibrotic}} NSIP.
+T: ch293 NSIP
+
+Q: HRCT features of NSIP?
+A: Symmetric subpleural ground glass and reticulation, lower-zone volume loss, traction bronchiectasis, subpleural sparing; honeycombing uncommon
+T: ch293 NSIP
+
+Q: Histology of NSIP vs UIP?
+A: NSIP: uniform (temporally homogeneous) inflammation/fibrosis, rare fibroblast foci, no honeycombing
+T: ch293 NSIP
+
+Q: Treatment of NSIP?
+A: Prednisone, mycophenolate, azathioprine, cyclophosphamide, rituximab; antifibrotics for progressive fibrosis
+T: ch293 NSIP
+
+Q: Typical patient with RB-ILD/DIP?
+A: Active heavy smoker aged 40–50
+T: ch293 smoking ILD
+
+C: Smoking-related ILDs account for less than {{c1::10%}} of IIPs.
+T: ch293 smoking ILD
+
+Q: HRCT of RB-ILD?
+A: Central bronchial wall thickening, centrilobular nodules, patchy ground glass; honeycombing rare
+T: ch293 smoking ILD
+
+Q: Histology of RB-ILD vs DIP?
+A: RB-ILD: pigmented macrophages in respiratory bronchioles, patchy, peribronchiolar. DIP: diffuse pigmented macrophage filling of alveoli, pneumocyte hyperplasia, interstitial thickening
+T: ch293 smoking ILD
+
+Q: Main treatment of smoking-related ILD?
+A: Smoking cessation (steroids/cytotoxics unproven)
+T: ch293 smoking ILD
+
+Q: Clinical presentation of cryptogenic organizing pneumonia?
+A: Age 50–60, subacute flu-like illness with cough, dyspnea, fever; often mistaken for pneumonia
+T: ch293 COP
+
+Q: HRCT sign characteristic of COP?
+A: Reversed halo (atoll) sign; patchy migratory subpleural/peribronchial consolidation
+T: ch293 COP
+
+Q: Histology of COP?
+A: Patchy organizing pneumonia — granulation tissue plugs in small airways, alveolar ducts and alveoli
+T: ch293 COP
+
+Q: Treatment of COP?
+A: Corticosteroids for at least 6 months (high relapse); steroid-sparing mycophenolate, cyclophosphamide, rituximab
+T: ch293 COP
+
+Q: Other name for acute interstitial pneumonia?
+A: Hamman-Rich syndrome
+T: ch293 AIP
+
+Q: Histology and mortality of AIP?
+A: Diffuse alveolar damage; >50% mortality within 6 months; treatment supportive
+T: ch293 AIP
+
+Q: Define acute exacerbation of IPF.
+A: Acute (<30 days) respiratory deterioration with new bilateral ground glass in known fibrosis, not explained by infection/heart failure
+T: ch293 AE-IPF
+
+C: Acute exacerbation of IPF mortality is >{{c1::85%}}; {{c2::nintedanib}} may reduce exacerbation rate.
+T: ch293 AE-IPF
+
+C: ILD occurs in about {{c1::50%}} of diffuse and {{c2::30%}} of limited systemic sclerosis; pulmonary hypertension is more frequent in {{c3::limited}} SSc.
+T: ch293 SSc
+
+Q: Extra HRCT findings in SSc-ILD?
+A: Dilated esophagus, enlarged pulmonary artery
+T: ch293 SSc
+
+Q: Treatment of SSc-ILD?
+A: Mycophenolate (similar efficacy, better tolerated than cyclophosphamide), nintedanib, high-dose PPI/antireflux surgery
+T: ch293 SSc
+
+Q: Demographics of RA-ILD?
+A: More in men and smokers (despite RA being more common in women)
+T: ch293 RA
+
+C: Clinically evident RA-ILD affects about {{c1::10%}} of RA, while {{c2::40–50%}} have CT abnormalities.
+T: ch293 RA
+
+Q: Most common pattern in RA-ILD and its prognosis?
+A: UIP — associated with worse survival
+T: ch293 RA
+
+Q: Features of anti-synthetase syndrome?
+A: Anti-synthetase antibodies (anti–Jo-1, anti-PL-12), myositis, fever, Raynaud's, mechanic's hands, arthritis, progressive ILD
+T: ch293 myositis
+
+C: ILD is present in up to {{c1::45%}} of patients with anti-synthetase antibodies.
+T: ch293 myositis
+
+Q: Common ILD patterns in dermatomyositis/polymyositis?
+A: NSIP ± COP; UIP possible; DAD with rapidly progressive ILD
+T: ch293 myositis
+
+Q: GPA pulmonary imaging features?
+A: Nodules (may cavitate), patchy migratory ground glass/consolidation, hilar adenopathy; hemoptysis may present
+T: ch293 vasculitis
+
+Q: Eosinophilic GPA imaging?
+A: Peripheral migratory consolidation, small pleural effusions
+T: ch293 vasculitis
+
+C: The MUC5B promoter variant is present in about {{c1::20%}} of Caucasians and {{c2::35–45%}} of IPF patients, and raises IPF risk about {{c3::sixfold}}.
+T: ch293 genetics
+
+Q: Telomere-related genes linked to pulmonary fibrosis?
+A: TERT, TERC, RTEL1 (also surfactant gene SFTPA2)
+T: ch293 genetics
+
+C: Interstitial lung abnormalities are seen on imaging in about {{c1::7–9%}} of adults without known ILD.
+T: ch293 genetics
+
+Q: Genes associated with LAM?
+A: TSC1 and TSC2 (tuberous sclerosis complex)
+T: ch293 genetics
+
+Q: Hermansky-Pudlak syndrome features?
+A: Autosomal recessive; pulmonary fibrosis, oculocutaneous albinism, bleeding diathesis, nystagmus
+T: ch293 genetics
+
+Q: Sarcoidosis GWAS genes?
+A: HLA region, IL12B, BTNL2
+T: ch293 genetics
+
+Q: Mortality figures from Harrison's ILD table?
+A: IPF 50% at 3–5 y; NSIP 18% at 5 y; RB-ILD 25% at 7 y; SSc-ILD 20–30% at 10 y
+T: ch293 prognosis
+
+
+# deck: Harrison Respi::294 Disorders of the Pleura
+
+Q: Normal source and drainage of pleural fluid?
+A: Enters from parietal pleural capillaries; removed by parietal pleural lymphatics (also from lung interstitium via visceral pleura and peritoneum via diaphragm holes)
+T: ch294 effusion
+
+C: Pleural lymphatics can absorb about {{c1::20 times}} more fluid than is normally formed.
+T: ch294 effusion
+
+Q: Imaging that has replaced lateral decubitus films for pleural effusion?
+A: Chest ultrasound (also guides thoracentesis)
+T: ch294 effusion
+
+Q: Transudate vs exudate — mechanism?
+A: Transudate: systemic factors altered. Exudate: local factors altered
+T: ch294 effusion
+
+C: Light's criteria (any one = exudate): pleural/serum protein >{{c1::0.5}}; pleural/serum LDH >{{c2::0.6}}; pleural LDH >{{c3::2/3}} upper limit of normal serum LDH.
+T: ch294 Light
+
+Q: Main limitation of Light's criteria and the fix?
+A: ~25% of transudates misclassified as exudates; if serum–pleural protein gradient >3.1 g/dL, it's a transudate
+T: ch294 Light
+
+Q: Tests on an exudative effusion?
+A: Appearance, glucose, differential cell count, microbiology (stain/culture), cytology (± TB marker)
+T: ch294 effusion
+
+Q: Exudates with pleural glucose <60 mg/dL?
+A: Malignancy, bacterial infection (parapneumonic), rheumatoid pleuritis (also TB)
+T: ch294 effusion
+
+C: Transudative effusion causes: {{c1::CHF}}, {{c2::cirrhosis}}, {{c3::nephrotic syndrome}}, peritoneal dialysis, SVC obstruction, {{c4::myxedema}}, {{c5::urinothorax}}.
+T: ch294 causes
+
+Q: Leading causes of exudative effusion?
+A: Bacterial pneumonia, malignancy, viral infection, pulmonary embolism (TB worldwide)
+T: ch294 causes
+
+Q: Most common cause of pleural effusion overall?
+A: Left ventricular failure
+T: ch294 CHF
+
+Q: When should a CHF patient with effusion be tapped?
+A: If effusions are not bilateral and similar, fever, pleuritic pain, or persistence despite therapy
+T: ch294 CHF
+
+C: Pleural NT-proBNP >{{c1::1500 pg/mL}} is virtually diagnostic of an effusion due to CHF.
+T: ch294 CHF
+
+Q: Hepatic hydrothorax — frequency, mechanism, side?
+A: ~5% of cirrhosis with ascites; ascites passes through small diaphragmatic openings; usually right-sided
+T: ch294 hepatic hydrothorax
+
+Q: Probably the most common cause of exudative effusion in the US?
+A: Parapneumonic effusion (pneumonia, lung abscess, bronchiectasis)
+T: ch294 parapneumonic
+
+Q: Aerobic vs anaerobic parapneumonic presentation?
+A: Aerobic: acute febrile illness. Anaerobic: subacute — weight loss, brisk leukocytosis, mild anemia, aspiration risk
+T: ch294 parapneumonic
+
+C: Therapeutic thoracentesis is indicated if free fluid separates lung from chest wall by >{{c1::10 mm}}.
+T: ch294 parapneumonic
+
+C: Factors needing more than thoracentesis (increasing importance): {{c1::loculation}}, pH <{{c2::7.20}}, glucose <{{c3::60 mg/dL}}, {{c4::positive Gram stain/culture}}, {{c5::gross pus}}.
+T: ch294 parapneumonic
+
+Q: Treatment if parapneumonic fluid can't be fully removed?
+A: Chest tube with intrapleural tPA 10 mg + DNase 5 mg, or thoracoscopic adhesiolysis; decortication if these fail
+T: ch294 parapneumonic
+
+Q: Define empyema.
+A: Grossly purulent pleural effusion
+T: ch294 parapneumonic
+
+Q: Rank of malignant effusion among exudates; three tumors causing ~75%?
+A: Second most common exudate; lung cancer, breast cancer, lymphoma
+T: ch294 malignant
+
+Q: Characteristic symptom of malignant effusion?
+A: Dyspnea out of proportion to effusion size
+T: ch294 malignant
+
+Q: Next step if initial cytology is negative but malignancy suspected?
+A: Thoracoscopy (with pleurodesis by pleural abrasion) or CT/US-guided needle biopsy of pleural thickening/nodules
+T: ch294 malignant
+
+Q: Options for symptomatic recurrent malignant effusion relieved by thoracentesis?
+A: Indwelling pleural catheter or tube thoracostomy with sclerosant (doxycycline 500 mg)
+T: ch294 malignant
+
+Q: Mesothelioma presentation and CXR?
+A: Chest pain, dyspnea; effusion, generalized pleural thickening, shrunken hemithorax
+T: ch294 mesothelioma
+
+Q: Most commonly overlooked diagnosis in undiagnosed effusion?
+A: Pulmonary embolism (fluid almost always exudate; dyspnea most common symptom)
+T: ch294 PE
+
+Q: Significance of effusion enlarging after anticoagulation for PE?
+A: Recurrent emboli, hemothorax or pleural infection
+T: ch294 PE
+
+Q: Mechanism of tuberculous effusion?
+A: Hypersensitivity to TB protein in pleural space; usually primary TB
+T: ch294 TB
+
+C: TB pleuritis: lymphocytic exudate with ADA >{{c1::40 IU/L}} or interferon-γ >{{c2::140 pg/mL}}.
+T: ch294 TB
+
+Q: Proportion of exudates with no diagnosis and likely cause?
+A: ~20%, probably viral; resolve spontaneously — don't over-investigate if improving
+T: ch294 viral
+
+Q: Most common cause of chylothorax?
+A: Trauma, mostly thoracic surgery (also mediastinal tumors)
+T: ch294 chylothorax
+
+C: Chylothorax: milky fluid with triglycerides >{{c1::110 mg/dL (1.2 mmol/L)}}.
+T: ch294 chylothorax
+
+Q: Treatment of chylothorax?
+A: Chest tube + octreotide; then percutaneous transabdominal thoracic duct embolization or duct ligation
+T: ch294 chylothorax
+
+Q: Why avoid prolonged chest tube drainage in chylothorax?
+A: Causes malnutrition and immunologic incompetence
+T: ch294 chylothorax
+
+C: Hemothorax = pleural fluid hematocrit more than {{c1::half}} the blood hematocrit.
+T: ch294 hemothorax
+
+Q: Bleeding rate in hemothorax that prompts embolization, thoracoscopy or thoracotomy?
+A: >200 mL/hour
+T: ch294 hemothorax
+
+Q: Raised pleural fluid amylase suggests?
+A: Esophageal rupture or pancreatic disease
+T: ch294 misc
+
+Q: Febrile patient with neutrophilic effusion and clear lungs — think of?
+A: Intra-abdominal abscess
+T: ch294 misc
+
+Q: Meigs' syndrome?
+A: Benign ovarian tumor with ascites and pleural effusion
+T: ch294 misc
+
+Q: Drugs causing pleural effusion (usually eosinophilic)?
+A: Nitrofurantoin, dantrolene, methysergide, bromocriptine, procarbazine, amiodarone, dasatinib
+T: ch294 misc
+
+Q: Early vs late effusion after CABG?
+A: Early (first weeks): left, bloody, eosinophilic, resolves with 1–2 taps. Late: left, clear yellow, lymphocytic, tends to recur
+T: ch294 misc
+
+Q: How is asbestos pleural effusion diagnosed?
+A: Diagnosis of exclusion
+T: ch294 misc
+
+Q: Define primary vs secondary spontaneous pneumothorax.
+A: Primary: no underlying lung disease. Secondary: underlying lung disease (mostly COPD)
+T: ch294 pneumothorax
+
+Q: Cause of primary spontaneous pneumothorax and who gets it?
+A: Rupture of apical subpleural blebs; almost exclusively smokers
+T: ch294 pneumothorax
+
+C: About {{c1::half}} of patients with primary spontaneous pneumothorax have a recurrence.
+T: ch294 pneumothorax
+
+Q: Initial treatment of primary spontaneous pneumothorax?
+A: Simple aspiration; thoracoscopy with bleb stapling and pleural abrasion if no re-expansion or recurrence (~100% effective)
+T: ch294 pneumothorax
+
+Q: Treatment of secondary pneumothorax?
+A: Tube thoracostomy plus thoracoscopic/open bleb stapling and abrasion; sclerosant (doxycycline) if not a surgical candidate
+T: ch294 pneumothorax
+
+Q: Chest tube placement in hemopneumothorax?
+A: One superior tube for air, one inferior tube for blood
+T: ch294 pneumothorax
+
+Q: Leading causes of iatrogenic pneumothorax?
+A: Transthoracic needle aspiration, thoracentesis, central line insertion
+T: ch294 pneumothorax
+
+Q: Define tension pneumothorax and when it occurs.
+A: Pleural pressure positive throughout respiration; usually during mechanical ventilation or resuscitation
+T: ch294 tension
+
+Q: Why is tension pneumothorax lethal?
+A: Ventilation compromised and positive pressure reduces venous return and cardiac output
+T: ch294 tension
+
+Q: Clues and signs of tension pneumothorax?
+A: Hard to ventilate / high peak pressures; enlarged silent hyper-resonant hemithorax with contralateral mediastinal shift
+T: ch294 tension
+
+Q: Emergency treatment of tension pneumothorax?
+A: Large-bore needle in 2nd anterior intercostal space, then chest tube
+T: ch294 tension
+
+
+# deck: Harrison Respi::295 Disorders of the Mediastinum
+
+Q: Boundaries and contents of the anterior mediastinum?
+A: Sternum to pericardium/brachiocephalic vessels; thymus, anterior nodes, internal mammary vessels
+T: ch295 anatomy
+
+Q: Contents of the middle mediastinum?
+A: Heart/pericardium, ascending and arch of aorta, venae cavae, brachiocephalic vessels, phrenic nerves, trachea and main bronchi with nodes, pulmonary arteries and veins
+T: ch295 anatomy
+
+Q: Contents of the posterior mediastinum?
+A: Descending aorta, esophagus, thoracic duct, azygos/hemiazygos veins, sympathetic chains, posterior nodes
+T: ch295 anatomy
+
+C: Anterior mediastinal masses: {{c1::thymoma}}, {{c2::lymphoma}}, {{c3::teratomatous (germ cell) tumors}}, {{c4::thyroid}} and parathyroid masses, mesenchymal tumors, giant lymph node hyperplasia, {{c5::Morgagni hernia}}.
+T: ch295 masses
+
+C: Middle mediastinal masses: metastatic and granulomatous nodes, {{c1::pleuropericardial cysts}}, {{c2::bronchogenic cysts}}, vascular masses.
+T: ch295 masses
+
+C: Posterior mediastinal masses: {{c1::neurogenic tumors}}, meningocele/meningomyelocele, gastroenteric cysts, esophageal diverticula, {{c2::Bochdalek hernia}}, {{c3::extramedullary hematopoiesis}}.
+T: ch295 masses
+
+Q: First step in evaluating a mediastinal mass?
+A: Place it in a compartment (anterior/middle/posterior)
+T: ch295 masses
+
+Q: Most valuable imaging for mediastinal masses?
+A: CT scan
+T: ch295 masses
+
+Q: Role of barium studies in mediastinal masses?
+A: Posterior lesions — diagnose hernias, diverticula, achalasia
+T: ch295 masses
+
+Q: Scan that diagnoses intrathoracic goiter?
+A: Iodine-131 scan
+T: ch295 masses
+
+Q: Ways to obtain tissue from a mediastinal mass?
+A: Mediastinoscopy/anterior mediastinotomy, percutaneous FNA, EUS/EBUS-guided biopsy, VATS (which may also remove it)
+T: ch295 masses
+
+Q: Three main causes of acute mediastinitis?
+A: Esophageal perforation, post–median sternotomy, descending infection from neck/oral cavity/face
+T: ch295 mediastinitis
+
+Q: Causes of esophageal rupture leading to mediastinitis?
+A: Spontaneous, esophagoscopy, Blakemore tube insertion
+T: ch295 mediastinitis
+
+Q: Treatment of mediastinitis from esophageal rupture?
+A: Mediastinal exploration, primary repair of tear, drainage of pleura and mediastinum
+T: ch295 mediastinitis
+
+C: Mediastinitis after median sternotomy occurs in {{c1::0.4–5%}}; mortality exceeds {{c2::20%}} despite treatment.
+T: ch295 mediastinitis
+
+Q: Presentation and diagnosis of post-sternotomy mediastinitis?
+A: Wound drainage (most common), sepsis, widened mediastinum; diagnosis by mediastinal needle aspiration
+T: ch295 mediastinitis
+
+Q: Most common causes of chronic (granulomatous/fibrosing) mediastinitis?
+A: Histoplasmosis and tuberculosis (also sarcoidosis, silicosis, other fungi)
+T: ch295 fibrosing
+
+Q: Manifestations of fibrosing mediastinitis?
+A: Compression of SVC or large airways, phrenic or recurrent laryngeal palsy, pulmonary artery/vein obstruction; stents relieve vascular obstruction
+T: ch295 fibrosing
+
+Q: Three main causes of pneumomediastinum?
+A: Alveolar rupture with air dissection; rupture of esophagus, trachea or main bronchi; air dissecting from neck or abdomen
+T: ch295 pneumomediastinum
+
+Q: What is Hamman's sign?
+A: Crunching/clicking synchronous with heartbeat, best in left lateral decubitus — pneumomediastinum
+T: ch295 pneumomediastinum
+
+Q: Clinical features of pneumomediastinum?
+A: Severe substernal pain radiating to neck/arms, subcutaneous emphysema in suprasternal notch, Hamman's sign; confirm on CXR
+T: ch295 pneumomediastinum
+
+Q: Treatment of pneumomediastinum?
+A: Usually none; high-concentration O2 speeds absorption; needle aspiration if structures compressed
+T: ch295 pneumomediastinum
+
+
+# deck: Harrison Respi::296 Disorders of Ventilation
+
+C: Normal PaCO2 at sea level is {{c1::37–43 mmHg}}.
+T: ch296
+
+C: PaCO2 = k × {{c1::VCO2}} / {{c2::VA}}, where VA = minute ventilation × (1 − {{c3::VD/VT}}).
+T: ch296 formula
+
+Q: Three ways PaCO2 can be disturbed?
+A: Altered CO2 production, minute ventilation, or dead space fraction
+T: ch296
+
+Q: Two medullary neuron groups controlling breathing?
+A: Dorsal respiratory group (DRG) and ventral respiratory column (VRC)
+T: ch296 control
+
+Q: Role of the DRG?
+A: Initial integration of afferents from carotid/aortic chemo- and baroreceptors and vagal lung receptors
+T: ch296 control
+
+Q: Where is respiratory rhythm generated?
+A: VRC (pre-Bötzinger complex) and parafacial respiratory group (pFRG — active expiration)
+T: ch296 control
+
+Q: Normal effect of sleep on ventilation?
+A: Blunted response to hypercapnia and hypoxemia → mild nocturnal hypoventilation that corrects on waking
+T: ch296 control
+
+C: Four categories of hypoventilation: {{c1::parenchymal lung and chest wall disease}}, {{c2::sleep-disordered breathing}}, {{c3::neuromuscular disease}}, {{c4::respiratory drive disorders}}.
+T: ch296 hypoventilation
+
+Q: Signs and symptoms of hypoventilation?
+A: Exertional dyspnea, orthopnea (diaphragm weakness), poor sleep, daytime sleepiness, morning headaches, anxiety, weak cough
+T: ch296 hypoventilation
+
+Q: Significance of new orthopnea in neuromuscular disease?
+A: Sign of reduced respiratory muscle (diaphragm) force
+T: ch296 hypoventilation
+
+Q: Sequence of chronic hypoventilation in neuromuscular/chest wall disease?
+A: Asymptomatic → nocturnal hypoventilation in REM → then non-REM → daytime hypercapnia as VC falls
+T: ch296 hypoventilation
+
+Q: Consequences of chronic hypoventilation?
+A: Compensatory ↑HCO3, hypoxemia, cyanosis, secondary erythrocytosis, pulmonary hypertension, right heart failure
+T: ch296 hypoventilation
+
+Q: Serum bicarbonate as a screening test for hypoventilation?
+A: Normal (<27 mmol/L) makes hypoventilation very unlikely; ≥27 → check ABG. Good to rule out, not rule in
+T: ch296 diagnosis
+
+Q: ABG confirming chronic alveolar hypoventilation?
+A: Raised PaCO2 with normal pH
+T: ch296 diagnosis
+
+Q: Most frequent sleep disorder causing chronic hypoventilation?
+A: Obesity hypoventilation syndrome (usually with OSA)
+T: ch296 diagnosis
+
+C: Epworth Sleepiness Scale ≥{{c1::10}} indicates sleepiness needing evaluation; STOP-Bang has {{c2::93%}} sensitivity and {{c3::90%}} NPV preoperatively.
+T: ch296 OSA screening
+
+Q: When to suspect a respiratory drive disorder?
+A: Hypercapnia with normal muscle strength, normal PFTs and normal A–a gradient
+T: ch296 diagnosis
+
+Q: Acquired causes of reduced respiratory drive?
+A: Brainstem lesions (pons/medulla), chronic narcotics, hypothyroidism
+T: ch296 diagnosis
+
+Q: Tests to monitor respiratory muscle involvement?
+A: Maximal inspiratory/expiratory pressures and FVC; nocturnal oximetry/capnography on PSG
+T: ch296 diagnosis
+
+Q: Benefits of nocturnal NIPPV in neuromuscular/chest wall hypoventilation with daytime hypercapnia?
+A: Improves daytime hypercapnia, prolongs survival, improves quality of life
+T: ch296 treatment
+
+C: ALS NIPPV criteria (with symptoms): PaCO2 ≥{{c1::45 mmHg}}, nocturnal SpO2 ≤{{c2::88% for 5 consecutive minutes}}, MIP <{{c3::60 cmH2O}}, or sniff nasal pressure <{{c4::40 cmH2O}} and FVC <{{c5::50%}}.
+T: ch296 ALS
+
+Q: Triggers for full-time ventilation in neuromuscular disease?
+A: Ventilatory failure needing mechanical ventilation and chest infections from ineffective cough
+T: ch296 treatment
+
+Q: Why correct metabolic alkalosis in hypoventilation?
+A: Excess bicarbonate further depresses ventilation
+T: ch296 treatment
+
+Q: Caution with oxygen in chronic hypoventilation?
+A: Even low concentrations can worsen hypercapnia in some patients
+T: ch296 treatment
+
+Q: Who may benefit from phrenic nerve/diaphragm pacing and prerequisite?
+A: High cervical cord lesions, central drive disorders; need normal bilateral phrenic nerve conduction
+T: ch296 treatment
+
+C: OHS diagnosis: BMI ≥{{c1::30}}, daytime PaCO2 ≥{{c2::45 mmHg}} without other cause, and sleep-disordered breathing.
+T: ch296 OHS
+
+C: In OHS about {{c1::90%}} have OSA (about {{c2::70%}} severe); estimated OHS prevalence is about {{c3::0.4%}} of US adults.
+T: ch296 OHS
+
+C: OSA syndrome (AHI ≥5 + sleepiness) prevalence: about {{c1::14%}} of men and {{c2::5%}} of women aged 30–70.
+T: ch296 OHS
+
+Q: Mechanisms of hypoventilation in OHS?
+A: OSA, increased work of breathing, relative muscle weakness, V/Q mismatch, depressed central drive (secondary — improves with PAP)
+T: ch296 OHS
+
+Q: Weight loss needed to normalize PaCO2 in OHS?
+A: 20–25% of body weight
+T: ch296 OHS
+
+Q: First-line PAP for OHS with severe OSA and when to escalate?
+A: CPAP; switch to bilevel ST or volume-assured pressure support if hypercapnia persists after weeks of adherent CPAP
+T: ch296 OHS
+
+Q: OHS patients started directly on bilevel ST/VAPS?
+A: OHS without significant OSA and acute decompensated OHS
+T: ch296 OHS
+
+Q: Congenital central hypoventilation syndrome — eponym and gene?
+A: Ondine's curse; PHOX2B
+T: ch296 CCHS
+
+Q: Ventilatory pattern in central hypoventilation syndrome?
+A: Absent response to hypoxia/hypercapnia; PaCO2 mildly high awake, markedly high in non-REM; normalizes during exercise and REM
+T: ch296 CCHS
+
+Q: Define hyperventilation.
+A: Ventilation in excess of metabolic needs → low PaCO2
+T: ch296 hyperventilation
+
+Q: Symptoms of chronic hyperventilation?
+A: Dyspnea, paresthesias, tetany, headache, dizziness, visual disturbance, atypical chest pain
+T: ch296 hyperventilation
+
+Q: Are anxiety/panic disorders the same as hyperventilation?
+A: No — they can initiate/sustain it but are not required
+T: ch296 hyperventilation
+
+Q: ABG in chronic hyperventilation?
+A: Compensated respiratory alkalosis: near-normal pH, low PaCO2, low HCO3
+T: ch296 hyperventilation
+
+C: Only a {{c1::10%}} rise in alveolar ventilation (e.g. sighs or yawns {{c2::2–3 per minute}}) sustains chronic hypocapnia.
+T: ch296 hyperventilation
+
+Q: Management of chronic hyperventilation?
+A: Exclude acute causes (e.g. DKA, asthma), reassurance, stop sighing/yawning habits, breathing retraining; β-blockers for sympathetic symptoms
+T: ch296 hyperventilation
+
+
+# deck: Harrison Respi::297 Sleep Apnea
+
+Q: Diagnostic criteria for OSA?
+A: Symptoms (snoring, gasping, pauses, sleepiness/fatigue) + AHI ≥5/h; or AHI ≥15/h even without symptoms
+T: ch297 OSA
+
+Q: Duration and consequence defining an apnea/hypopnea event?
+A: ≥10 seconds, usually with ≥3% desaturation or cortical arousal
+T: ch297 OSA
+
+Q: Why does the pharynx collapse in sleep?
+A: No bony/cartilage support; patency depends on dilator muscles whose activity falls at sleep onset against negative inspiratory pressure
+T: ch297 pathophysiology
+
+Q: Sites of airway collapse in OSA?
+A: Soft palate (most common), tongue base, lateral pharyngeal walls, epiglottis
+T: ch297 pathophysiology
+
+Q: When is OSA worst?
+A: REM sleep and supine position
+T: ch297 pathophysiology
+
+Q: How do lung volumes and nasal resistance affect OSA?
+A: Low lung volume reduces caudal traction (more collapsible); high nasal resistance lowers downstream pressure and promotes mouth opening
+T: ch297 pathophysiology
+
+Q: Role of arousal threshold in OSA?
+A: Low threshold pre-empts muscle compensation and destabilizes; high threshold prolongs apneas and desaturation
+T: ch297 pathophysiology
+
+Q: Major risk factors for OSA?
+A: Obesity, male sex, older age (also retrognathia, family history, Down/Treacher-Collins, adenotonsillar hypertrophy, menopause, acromegaly, hypothyroidism)
+T: ch297 risk
+
+C: {{c1::40–60%}} of OSA is attributable to excess weight; a {{c2::10%}} weight gain raises AHI by more than {{c3::30%}}.
+T: ch297 risk
+
+Q: Why are men twice as affected?
+A: Android fat pattern and longer pharynx; premenopausal women protected by sex hormones on ventilatory drive
+T: ch297 risk
+
+Q: How does OSA in women differ?
+A: Higher arousal threshold, shorter apneas, REM-predominant; report fatigue/insomnia more than sleepiness — underrecognized
+T: ch297 risk
+
+C: OSA prevalence: {{c1::5–15%}} of middle-aged adults and >{{c2::20%}} of the elderly; childhood peak at ages {{c3::3–8}} from lymphoid hypertrophy.
+T: ch297 epidemiology
+
+Q: Ethnic groups at higher OSA risk?
+A: East Asians at lower BMI (craniofacial factors); African American children and young adults
+T: ch297 epidemiology
+
+Q: Most common complaint and most common daytime symptom of OSA?
+A: Snoring; excessive daytime sleepiness
+T: ch297 clinical
+
+Q: Feature distinguishing OSA from PND or nocturnal asthma?
+A: Dyspnea is unusual in OSA
+T: ch297 clinical
+
+Q: Other OSA symptoms?
+A: Dry mouth, nocturnal heartburn, chest/neck sweating, nocturia, morning headache, poor concentration, irritability, sleep-maintenance insomnia
+T: ch297 clinical
+
+Q: Does OSA alone cause cor pulmonale?
+A: No — suggests comorbid cardiopulmonary disease
+T: ch297 clinical
+
+Q: Gold standard for OSA diagnosis?
+A: Overnight in-laboratory polysomnography
+T: ch297 diagnosis
+
+Q: Limitations of home sleep testing?
+A: May miss OSA if sleep time is overestimated or events cause arousal without desaturation — do PSG if high pretest probability
+T: ch297 diagnosis
+
+Q: Obstructive vs central apnea on PSG?
+A: Both: no airflow ≥10 s. Obstructive: persistent effort (chest–abdomen paradox). Central: no effort
+T: ch297 definitions
+
+C: Hypopnea = ≥{{c1::30%}} airflow reduction for ≥10 s with ≥{{c2::3%}} desaturation or arousal.
+T: ch297 definitions
+
+Q: What is a RERA?
+A: Respiratory effort–related arousal — partial obstruction with rising effort ending in arousal, not meeting hypopnea criteria
+T: ch297 definitions
+
+Q: AHI vs RDI?
+A: AHI = apneas + hypopneas per hour; RDI = AHI + RERAs per hour
+T: ch297 definitions
+
+C: OSA severity by AHI: mild {{c1::5–14}}, moderate {{c2::15–29}}, severe ≥{{c3::30}} events/h.
+T: ch297 severity
+
+Q: Shape of a flow-limited breath?
+A: Early peak with mid-inspiratory flattening ("scooped-out")
+T: ch297 definitions
+
+Q: Blood pressure pattern on overnight monitoring in OSA?
+A: Non-dipping (no normal 10% fall in sleep)
+T: ch297 consequences
+
+Q: Tests to distinguish OSA sleepiness from narcolepsy?
+A: Multiple sleep latency test or maintenance of wakefulness test
+T: ch297 diagnosis
+
+Q: Mechanisms linking OSA to cardiovascular disease?
+A: Sympathetic surges, intermittent hypoxemia (oxidative stress, inflammation, prothrombotic state, insulin resistance), large negative intrathoracic swings altering preload/afterload
+T: ch297 consequences
+
+Q: Average BP reduction with CPAP and who benefits most?
+A: 2–4 mmHg; more with high AHI, sleepiness or resistant hypertension
+T: ch297 consequences
+
+Q: Have RCTs shown CPAP reduces cardiac events?
+A: No (possibly due to exclusion of sleepy patients, poor adherence)
+T: ch297 consequences
+
+Q: Motor vehicle crash risk with elevated AHI?
+A: About 2–3 times higher
+T: ch297 consequences
+
+Q: Lifestyle measures in OSA?
+A: Weight loss, 7–9 h regular sleep, avoid supine sleep, treat nasal allergy, exercise, no alcohol within 3 h of bedtime, minimize opioids/sedatives, avoid drowsy driving
+T: ch297 treatment
+
+Q: Standard OSA therapy and its mechanism?
+A: CPAP — pneumatic splint holding the airway open
+T: ch297 CPAP
+
+C: Average CPAP adherence is about {{c1::50–80%}}.
+T: ch297 CPAP
+
+Q: Remedies for CPAP side effects: nasal congestion, claustrophobia, difficult exhalation, aerophagia?
+A: Heated humidification/nasal sprays; change mask and habituation; lower pressure or bilevel; antacids
+T: ch297 CPAP
+
+Q: Mechanism and efficacy of oral appliances?
+A: Mandibular advancement; reduce AHI ≥50% in two-thirds (mainly mild OSA); side effects TMJ pain, tooth movement
+T: ch297 oral appliance
+
+Q: Most common OSA surgery and its efficacy?
+A: Uvulopalatopharyngoplasty — less effective than CPAP or oral appliances; worse in severe OSA and obesity
+T: ch297 surgery
+
+C: Hypoglossal nerve stimulation criteria: AHI {{c1::15–65}}, BMI <{{c2::32}}, CPAP failure/intolerance, no {{c3::complete concentric collapse at the velum}} on drug-induced endoscopy.
+T: ch297 neurostimulation
+
+Q: Does supplemental O2 treat OSA?
+A: Improves saturation but little evidence it improves symptoms or AHI
+T: ch297 treatment
+
+Q: Main mechanisms of central sleep apnea?
+A: Increased PCO2 sensitivity (unstable breathing) and prolonged circulation delay (heart failure)
+T: ch297 CSA
+
+Q: What is Cheyne-Stokes breathing?
+A: Crescendo-decrescendo breathing with central apneas, seen in heart failure
+T: ch297 CSA
+
+Q: Risk factors for CSA?
+A: Heart failure, opioids (dose-dependent), high altitude, stroke, CPAP (treatment-emergent/complex apnea), congenital hypoventilation
+T: ch297 CSA
+
+Q: Conditions CSA independently predicts?
+A: Heart failure and atrial fibrillation
+T: ch297 CSA
+
+Q: Treatment of Cheyne-Stokes CSA?
+A: Optimize heart failure therapy; O2 may help; adaptive servo-ventilation not beneficial and may harm in HFrEF
+T: ch297 CSA
+
+
+# deck: Harrison Respi::298 Lung Transplantation
+
+C: UNOS LAS diagnostic groups: A {{c1::obstructive (incl. non-CF bronchiectasis, obliterative bronchiolitis)}}, B {{c2::pulmonary vascular}}, C {{c3::cystic fibrosis}}, D {{c4::restrictive}}.
+T: ch298 LAS
+
+Q: Which diagnosis does the LAS system prioritize and why?
+A: IPF — 3–5 year life expectancy gives the clearest survival benefit; now an increasingly frequent indication
+T: ch298 LAS
+
+Q: Secondary features that warrant transplant referral regardless of other severity markers?
+A: Pulmonary hypertension, right heart dysfunction, hypercarbia
+T: ch298 referral
+
+C: COPD transplant: BODE index {{c1::5}} → referral, {{c2::7}} → listing; FEV1 <{{c3::25%}} also suggests consideration.
+T: ch298 COPD
+
+Q: Pulmonary vascular disease transplant indicators?
+A: NYHA class III–IV despite therapy, cardiac index <2 L/min/m²; refer PVOD early
+T: ch298 PAH
+
+Q: CF transplant referral indicators?
+A: FEV1 ~30%, rising exacerbations, recurrent hemoptysis, worsening function/nutrition, resistant organisms (consider modulator response)
+T: ch298 CF
+
+Q: When to refer IPF for transplant?
+A: At diagnosis; also FVC <80% or DLCO <40%, decline or failure of therapy
+T: ch298 IPF
+
+Q: Absolute contraindications to lung transplantation?
+A: Unsuitable anatomy, immobility, untreatable organ dysfunction (cirrhosis, uncorrectable CAD), active/recent malignancy, bacteremia, uncontrolled HIV/hepatitis, untreatable psychiatric disease, active substance abuse, inability to comply
+T: ch298 contraindications
+
+Q: Relative contraindications to lung transplant?
+A: Age >65, poor 6-minute walk, CKD, high-risk organisms (B. cenocepacia, M. abscessus), BMI <18 or >30–35, poor social support, prior noncompliance
+T: ch298 contraindications
+
+Q: Why is renal dysfunction a special concern in lung transplant?
+A: Calcineurin inhibitors (mainstay of immunosuppression) are nephrotoxic
+T: ch298
+
+Q: Functional measure inversely related to waitlist and post-transplant mortality?
+A: 6-minute walk distance (also frailty: SPPB, Fried phenotype)
+T: ch298
+
+Q: Burkholderia species with highest post-transplant risk?
+A: B. cenocepacia (genomovar III) — bacteremia, abscess, early death (also B. dolosa, B. gladioli)
+T: ch298 infection
+
+Q: Mycobacterium of concern pre-transplant?
+A: M. abscessus (rapid grower) — refractory infections including chest wall
+T: ch298 infection
+
+Q: Are HIV and hepatitis contraindications to transplant?
+A: Not if well controlled and responsive to therapy
+T: ch298 infection
+
+C: Waitlist mortality is about {{c1::10–12}} deaths per 100 patient-years.
+T: ch298 LAS
+
+Q: Factors raising the LAS?
+A: Diagnosis (e.g. restrictive), age/sex, high O2 needs, pulmonary hypertension, mechanical ventilation/ECMO, limited mobility/ADL dependence
+T: ch298 LAS
+
+Q: Outcome of ECMO bridge to transplant?
+A: Survival lower than without ECMO but better than transplant directly from mechanical ventilation
+T: ch298 ECMO
+
+Q: Candidate management issues by disease while waiting?
+A: PAH: continue pulmonary vasodilators. ILD: continue antifibrotics, limit steroids (wound healing). CF: optimize diabetes
+T: ch298 candidate
+
+Q: Ideal lung donor criteria (Harrison table)?
+A: Age <55, ABO identical, clear CXR, PaO2/FiO2 >300 on PEEP 5, <20 pack-years, no chest trauma, no aspiration, no prior thoracic surgery, negative Gram stain, no purulent secretions
+T: ch298 donor
+
+C: Only about {{c1::20%}} of brain-dead donors are suitable lung donors (neurogenic pulmonary edema, infection).
+T: ch298 donor
+
+Q: Absolute contraindications to lung donation?
+A: Chronic lung disease on imaging (emphysema, fibrosis), active malignancy, severe asthma with multiple admissions, HIV positive
+T: ch298 donor
+
+Q: What is ex vivo lung perfusion used for?
+A: Assess and rehabilitate marginal or DCD donor lungs (salvaged up to 50% of unsuitable lungs, Toronto)
+T: ch298 donor
+
+Q: Donor management targets?
+A: Judicious fluids (CVP 5–8 mmHg), avoid crystalloid boluses, vasopressin for diabetes insipidus, CMV-negative leukofiltered blood, avoid hypothermia and excess O2, PEEP to prevent atelectasis
+T: ch298 donor
+
+Q: Drug given into the pulmonary artery before lung procurement?
+A: Prostacyclin (vasodilation for adequate flush)
+T: ch298 procurement
+
+Q: Order of anastomoses in lung implantation?
+A: Bronchus first, then left atrial cuff (pulmonary veins), then pulmonary artery
+T: ch298 surgery
+
+Q: Surgical approaches and CPB?
+A: Thoracotomy (single lung, no CPB), clamshell (bilateral, can avoid CPB, more wound morbidity), sternotomy (bilateral, requires CPB)
+T: ch298 surgery
+
+Q: Standard post-transplant immunosuppression?
+A: Induction (IL-2R/CD25 antagonist e.g. basiliximab, or ATG/alemtuzumab) then triple therapy: calcineurin inhibitor + purine modulator + corticosteroid
+T: ch298 immunosuppression
+
+Q: What is primary graft dysfunction?
+A: Ischemia-reperfusion injury: diffuse infiltrates and P/F <300 early; severe PGD = P/F <100 at 72 h; incidence 10–15%
+T: ch298 PGD
+
+Q: Treatment of severe PGD?
+A: Supportive: diuresis, inotropes, ventilation, paralysis, ECMO if refractory
+T: ch298 PGD
+
+Q: Early post-transplant infections (first month)?
+A: Bacterial, especially gram-negative bacilli: pneumonia, mediastinitis, UTI, line sepsis, skin
+T: ch298 infection
+
+Q: Timing of invasive fungal infection after lung transplant and treatment?
+A: Peak 10 days to 2 months; inhaled amphotericin for airway, azoles for invasive disease
+T: ch298 infection
+
+Q: Pneumocystis prophylaxis after lung transplant?
+A: TMP-SMX (inhaled pentamidine if sulfa-allergic), usually lifelong
+T: ch298 infection
+
+C: About {{c1::50%}} have acute rejection in year 1 and about {{c2::half}} develop chronic rejection by 5 years.
+T: ch298 rejection
+
+Q: Histology of acute cellular rejection?
+A: Lymphocytic perivascular infiltrate around small vessels/capillaries and/or lymphocytic bronchiolitis
+T: ch298 rejection
+
+Q: Infection known to trigger acute cellular rejection?
+A: CMV (others too)
+T: ch298 rejection
+
+Q: Antibody-mediated rejection features?
+A: Neutrophilic capillaritis with complement deposition, graft dysfunction, donor-specific HLA antibodies
+T: ch298 rejection
+
+Q: Classic CLAD phenotype and diagnosis?
+A: Obliterative bronchiolitis (small-airway obstruction); clinical bronchiolitis obliterans syndrome diagnosed by PFT decline after excluding other causes
+T: ch298 CLAD
+
+Q: Restrictive CLAD imaging?
+A: Upper-lobe pleural thickening, small lung volumes, interstitial changes
+T: ch298 CLAD
+
+Q: Therapies used for CLAD?
+A: Azithromycin, montelukast, extracorporeal photopheresis, alemtuzumab
+T: ch298 CLAD
+
+Q: Late infections after lung transplant?
+A: CMV reactivation, EBV-associated PTLD, opportunistic bacterial/fungal
+T: ch298 infection
+
+Q: Predictors of better 1-year survival after lung transplant?
+A: Age <70, not PF/PH/sarcoid/A1AT, O2 <5 L, CI >2, outpatient, good eGFR, bilirubin <2, no unplanned CPB, P/F >260 at 72 h, no ECMO, high-volume center
+T: ch298 outcomes
+
+Q: Predictors of ≥10-year survival?
+A: Age 18–35, HCV donor, non female-to-male, better HLA match, donor/recipient weight >0.7, bilateral transplant, short ischemic time, fewer rejection admissions
+T: ch298 outcomes
+
+
+# deck: Harrison Respi::299 Interventional Pulmonology
+
+Q: Who introduced rigid and flexible bronchoscopy?
+A: Rigid: Gustav Killian (1897). Flexible: Shigeto Ikeda (1967)
+T: ch299
+
+Q: Effect of rigid bronchoscopy on foreign-body aspiration mortality?
+A: Fell from >90% to <5%
+T: ch299
+
+C: Convex EBUS has sensitivity {{c1::90%}} and specificity {{c2::100%}} for lung cancer staging; adequacy for molecular testing exceeds {{c3::95%}}.
+T: ch299 EBUS
+
+Q: Gold standard for lung cancer mediastinal staging per this chapter?
+A: Convex EBUS-TBNA (also useful in sarcoidosis, lymphoma)
+T: ch299 EBUS
+
+Q: Historic diagnostic yield of bronchoscopy for peripheral lesions?
+A: <60%
+T: ch299 peripheral
+
+Q: Guidance tools for peripheral bronchoscopy?
+A: Thin bronchoscopes (<4 mm), radial-probe EBUS, electromagnetic navigation, robotic bronchoscopy
+T: ch299 peripheral
+
+Q: Define central airway obstruction.
+A: Obstruction of trachea, main bronchi, bronchus intermedius and/or lobar bronchi — intrinsic, extrinsic or mixed
+T: ch299 CAO
+
+Q: Malignant causes of CAO?
+A: Primary airway tumors (bronchogenic, carcinoid, adenoid cystic, mucoepidermoid), metastases (renal, breast, thyroid, colon, sarcoma, melanoma), laryngeal/esophageal cancer, mediastinal tumors, lymphoma
+T: ch299 CAO
+
+Q: Benign causes of CAO?
+A: Nodes (sarcoid, TB, histo), relapsing polychondritis, post-intubation/tracheostomy/stent granulation, foreign body, anastomosis, GPA, amyloid, papillomatosis, tracheobronchomalacia, goiter, mucus plug, clot
+T: ch299 CAO
+
+Q: Presentation of CAO?
+A: Cough and exertional dyspnea progressing to rest dyspnea, stridor, respiratory failure; wheeze, hemoptysis, postobstructive pneumonia
+T: ch299 CAO
+
+Q: Preferred tool for managing CAO?
+A: Rigid bronchoscopy with ablation, balloon bronchoplasty and stenting — improves quality of life and survival
+T: ch299 CAO
+
+Q: Heat vs cold ablative modalities in the airway?
+A: Heat: laser, electrocautery, argon plasma coagulation. Cold: cryotherapy (also removes foreign bodies)
+T: ch299 ablation
+
+Q: Ablative therapies with delayed effect unsuitable for urgent CAO?
+A: Brachytherapy and photodynamic therapy
+T: ch299 ablation
+
+Q: Main use and limitation of bronchoplasty?
+A: Dilation of benign stenoses/webs; effect often short-lived, so combined with stents
+T: ch299 bronchoplasty
+
+C: Airway stents relieve symptoms in >{{c1::90%}}; complications include {{c2::mucostasis, infection and granulation tissue}}.
+T: ch299 stents
+
+Q: Endobronchial intratumoral chemotherapy — agent studied?
+A: Paclitaxel via microneedle catheter — feasible, safe, no restenosis
+T: ch299
+
+Q: Bronchoscopic ablation methods for early lung cancer and the comparator?
+A: Bronchoscopic radiofrequency and microwave ablation; must match SBRT
+T: ch299
+
+Q: Effects of bronchial thermoplasty in the pivotal trial?
+A: No change in FEV1 or hyperresponsiveness, but better quality of life and fewer exacerbations/ED visits/lost days
+T: ch299 asthma
+
+Q: NETT trial finding?
+A: LVRS improves survival and exercise capacity in upper-lobe emphysema with poor exercise capacity
+T: ch299 COPD
+
+Q: How do endobronchial valves work?
+A: One-way valves let air and mucus out but not in, collapsing the emphysematous lobe — lower morbidity than surgical LVR
+T: ch299 COPD
+
+Q: What is targeted lung denervation?
+A: Bronchoscopic ablation of peribronchial parasympathetic nerves for permanent bronchodilation; fewer exacerbations; applicable to all COPD
+T: ch299 COPD
+
+C: Medical thoracoscopy for recurrent exudative effusion has diagnostic yield >{{c1::95%}}.
+T: ch299 pleura
+
+Q: IPC vs talc pleurodesis for malignant effusion?
+A: Equally acceptable; IPC relieves dyspnea, shortens stay, fewer further procedures
+T: ch299 pleura
+
+Q: MIST2 trial result?
+A: Intrapleural tPA + DNase improved pleural infection; >90% avoided surgery
+T: ch299 pleura
+
+Q: Define persistent air leak and device used.
+A: Air leak >5–7 days; endobronchial (Spiration) valves under FDA humanitarian exemption
+T: ch299 pleura
+
+
+
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const DAY=864e5,MIN=6e4,STEPS=[1,10],LK='recall-v1',LET='abcdefgh';
+const uid=()=>(self.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,20);
+const sod=(t=Date.now())=>{const d=new Date(t);d.setHours(0,0,0,0);return +d};
+const eod=()=>sod()+DAY-1;
+const dkey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const CZ=/\{\{c(\d+)::(.*?)(?:::(.*?))?\}\}/g;
+const plain=s=>String(s||'').replace(CZ,'$2');
+const pl=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const PROMPT=`Make Anki-style flashcards from what we just covered. Put everything in ONE code block in exactly this format:
+
+# deck: Subject::Topic
+Q: question
+A: answer
+T: tag1 tag2
+
+C: A sentence with {{c1::hidden part}} and {{c2::another hidden part}}
+A: optional extra note
+
+Rules: one fact per card; short answers; use cloze (C:) for lists, criteria, classifications, doses and numbers; focus on high-yield exam and viva facts; no duplicates; a blank line between cards; "::" in the deck name makes a sub-deck.`;
+const MPROMPT=`Make exam-style MCQs (INICET / NEET SS level) from what we just covered. Put everything in ONE code block in exactly this format:
+
+# deck: Subject::Topic
+M: question stem
+a) option
+b) option
+c) option
+d) option
+Ans: b
+E: short explanation, including why the other options are wrong
+
+Rules: one best answer; 4 options; clinical vignettes where they fit; no blank lines inside a question; a blank line between questions; "::" in the deck name makes a sub-deck.`;
+
+let C=new Map(),LOCAL=[],META={days:{},newPerDay:20,newMcq:20},mode='local',col=null,mdoc=null,S=null,migOff=false,gType='fc';
+const cards=()=>[...C.values()];
+const isM=c=>c.type==='mcq';
+const kindOf=(c,k)=>!k||(k==='mcq')===isM(c);
+const inDeck=(d,k)=>cards().filter(c=>kindOf(c,k)&&(!d||c.deck===d||c.deck.startsWith(d+'::')));
+try{const j=JSON.parse(localStorage.getItem(LK)||'{}');(j.cards||[]).forEach(c=>C.set(c.id,c));if(j.meta)META={...META,...j.meta};LOCAL=[...C.values()]}catch(e){}
+let lt;const saveLocal=()=>{LOCAL=cards();clearTimeout(lt);lt=setTimeout(()=>{try{localStorage.setItem(LK,JSON.stringify({cards:LOCAL,meta:META}))}catch(e){}},300)};
+let wq=Promise.resolve();const w=fn=>{wq=wq.then(fn).catch(()=>toast('Could not save. Check your connection.'))};
+const PEND=new Map(),GONE=new Set();
+const put=c0=>{const c={...c0,upd:Date.now()};PEND.set(c.id,c.upd);GONE.delete(c.id);C.set(c.id,c);if(mode==='cloud'){const v=JSON.parse(JSON.stringify(c));w(()=>col.doc(v.id).set(v))}else saveLocal()};
+const del=id=>{C.delete(id);GONE.add(id);PEND.delete(id);if(mode==='cloud')w(()=>col.doc(id).delete());else saveLocal()};
+let mt;const saveMeta=()=>{clearTimeout(mt);mt=setTimeout(()=>{if(mode==='cloud'){const v={days:{...META.days},newPerDay:META.newPerDay,newMcq:META.newMcq};w(()=>mdoc.set(v))}else saveLocal()},1200)};
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2600)}
+
+const newLeft=()=>Infinity;
+function counts(d,k){const cs=inDeck(d,k),e=eod();let n=0,l=0,r=0;for(const c of cs){if(c.state==='new')n++;else if(c.state==='learn'&&c.due<=e)l++;else if(c.state==='review'&&c.due<=e)r++}return{n:Math.min(n,newLeft(k)),l,r}}
+const accOf=cs=>{let r=0,t=0;cs.forEach(c=>{r+=c.right||0;t+=(c.right||0)+(c.wrong||0)});return t?Math.round(r/t*100):null};
+
+const dayAt=n=>sod()+n*DAY;
+function grad(c,ivl){c.state='review';c.ivl=Math.max(1,Math.round(ivl));c.step=0;c.due=dayAt(c.ivl)}
+function sched(o,g,now){const c={...o};c.ease=c.ease||2.5;c.reps=(c.reps||0)+1;c.last=now;
+ if(c.state==='new'){c.state='learn';c.step=0;c.intro=dkey(now)}
+ if(c.state==='learn'){
+  if(g===1){c.step=0;c.due=now+STEPS[0]*MIN}
+  else if(g===2){c.due=now+(c.step===0?6:STEPS[c.step])*MIN}
+  else if(g===3){if(c.step+1<STEPS.length){c.step++;c.due=now+STEPS[c.step]*MIN}else grad(c,c.ivl||1)}
+  else grad(c,Math.max(4,(c.ivl||0)+1))
+ }else{const e=c.ease,late=Math.max(0,(now-c.due)/DAY),i=c.ivl||1;
+  if(g===1){c.lapses=(c.lapses||0)+1;c.ease=Math.max(1.3,e-.2);c.ivl=Math.max(1,Math.round(i*.5));c.state='learn';c.step=0;c.due=now+STEPS[1]*MIN}
+  else if(g===2){c.ease=Math.max(1.3,e-.15);grad(c,Math.max(i+1,i*1.2))}
+  else if(g===3)grad(c,Math.max(i+1,(i+late/2)*e));
+  else{c.ease=e+.15;grad(c,Math.max(i+2,(i+late)*e*1.3))}
+ }return c}
+function ivlTxt(c){if(c.state==='review'){const d=c.ivl;return d<30?d+'d':d<365?(d/30).toFixed(1).replace('.0','')+'mo':(d/365).toFixed(1).replace('.0','')+'y'}const m=(c.due-Date.now())/MIN;return m<60?Math.max(1,Math.round(m))+'m':Math.round(m/60)+'h'}
+function pick(d,skip,k){const now=Date.now(),e=eod(),cs=inDeck(d,k),by=(a,b)=>a.due-b.due;
+ const ok=a=>a.length>1?a.filter(c=>c.id!==skip):a;
+ let a=ok(cs.filter(c=>c.state==='learn'&&c.due<=now).sort(by));if(a[0])return a[0];
+ a=ok(cs.filter(c=>c.state==='review'&&c.due<=e).sort(by));if(a[0])return a[0];
+ if(newLeft(k)>0){a=cs.filter(c=>c.state==='new').sort((x,y)=>x.created-y.created);if(a[0])return a[0]}
+ a=ok(cs.filter(c=>c.state==='learn'&&c.due<=e).sort(by));return a[0]||null}
+
+function face(c,back){if(c.type==='cloze'){const h=fmt(c.front).replace(CZ,(m,k,a,hint)=>+k===c.n?(back?`<mark>${a}</mark>`:`<span class="cz">[${hint||'…'}]</span>`):a);return back&&c.back?h+'<hr>'+fmt(c.back):h}
+ return fmt(c.front)+(back?'<hr>'+fmt(c.back):'')}
+
+function parse(txt,def){let deck=(def||'').trim()||'Inbox',out=[],cur=null,last=null,m;
+ const flush=()=>{if(cur&&cur.front.trim())out.push(cur);cur=null;last=null};
+ for(const raw of txt.replace(/\r/g,'').split('\n')){const t=raw.trim();
+  if(/^```/.test(t))continue;
+  if(m=t.match(/^#+\s*deck\s*:\s*(.+)$/i)){flush();deck=m[1].trim();continue}
+  if(!t){flush();continue}
+  if(m=t.match(/^(Q|C|M)\s*:\s*(.*)$/i)){flush();const k=m[1].toUpperCase();cur={type:k==='C'?'cloze':k==='M'?'mcq':'basic',front:m[2],back:'',tags:'',deck,opts:[],ans:-1};last='front';continue}
+  if(cur&&cur.type==='mcq'){
+   if(m=t.match(/^(?:ans(?:wer)?|correct(?: answer)?|key)\s*[:.\-]\s*\(?([a-hA-H])\b/i)){cur.ans=LET.indexOf(m[1].toLowerCase());last=null;continue}
+   if(m=t.match(/^(?:E|Exp|Explanation)\s*:\s*(.*)$/i)){cur.back=m[1];last='back';continue}
+   if(m=t.match(/^T(?:ags)?\s*:\s*(.*)$/i)){cur.tags=m[1];last=null;continue}
+   if(m=t.match(/^\(?([a-hA-H])[).:]\s*(.*)$/)){cur.opts.push(m[2]);last='opt';continue}
+   if(last==='opt'){cur.opts[cur.opts.length-1]+=' '+t;continue}
+   if(last){cur[last]+='\n'+t;continue}
+   continue}
+  if(cur&&(m=t.match(/^A\s*:\s*(.*)$/i))){cur.back=m[1];last='back';continue}
+  if(cur&&(m=t.match(/^T(?:ags)?\s*:\s*(.*)$/i))){cur.tags=m[1];last=null;continue}
+  if(cur&&last){cur[last]+='\n'+t;continue}
+  if(raw.includes('\t')){const p=raw.split('\t');out.push({type:'basic',front:p[0].trim(),back:(p[1]||'').trim(),tags:(p[2]||'').trim(),deck});continue}
+ }flush();
+ for(const n of out)if(n.type!=='mcq')n.type=/\{\{c\d+::/.test(n.front)?'cloze':'basic';
+ return out.filter(n=>n.type==='mcq'?n.opts.length>1&&n.ans>=0&&n.ans<n.opts.length:n.type==='cloze'||n.back.trim())}
+function toCards(n){const now=Date.now(),note=uid(),b={note,deck:n.deck.trim()||'Inbox',front:n.front.trim(),back:n.back.trim(),tags:(n.tags||'').trim(),type:n.type,created:now,state:'new',due:0,ivl:0,ease:2.5,reps:0,lapses:0,step:0};
+ if(n.type==='mcq')return[{...b,id:uid(),opts:n.opts.map(o=>o.trim()),ans:n.ans,right:0,wrong:0}];
+ if(n.type!=='cloze')return[{...b,id:uid()}];
+ const ns=[...new Set([...b.front.matchAll(/\{\{c(\d+)::/g)].map(x=>+x[1]))].sort((x,y)=>x-y);
+ return ns.map((k,i)=>({...b,id:uid(),n:k,created:now+i}))}
+function addNotes(ns){const have=new Set(cards().map(c=>c.deck+'|'+c.front+'|'+(c.n||0)));let a=0,q=0,s=0;
+ for(const n of ns)for(const c of toCards(n)){const k=c.deck+'|'+c.front+'|'+(c.n||0);if(have.has(k)){s++;continue}have.add(k);put(c);isM(c)?q++:a++}
+ toast([a&&'Added '+pl(a,'card'),q&&(a?'':'Added ')+pl(q,'MCQ'),s&&s+' duplicate'+(s===1?'':'s')+' skipped'].filter(Boolean).join(' · ')||'Nothing new to add');render()}
+
+const ROUTES=['today','decks','mcq','add','browse'];
+const route=()=>{const h=location.hash.slice(1);return ROUTES.includes(h)?h:'today'};
+const deckNames=k=>[...new Set(cards().filter(c=>kindOf(c,k)).map(c=>c.deck))].sort();
+function render(){if(S)return;const r=route();
+ document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+r));
+ for(const v of[...ROUTES,'study'])$('#v-'+v).hidden=v!==r;
+ $('#dlist').innerHTML=deckNames().map(d=>`<option value="${esc(d)}">`).join('');
+ ({today:rToday,decks:rDecks,mcq:rMcq,add:prev,browse:rBrowse})[r]();
+ const lc=LOCAL.filter(c=>!C.has(c.id)).length;$('#mig').hidden=!(mode==='cloud'&&lc&&!migOff);$('#migT').textContent=`${pl(lc,'item')} saved only on this device. Move them to your account so they sync?`}
+function rToday(){const k=counts('','fc'),t=k.n+k.l+k.r,all=inDeck('','fc').length,mk=counts('','mcq'),mt2=mk.n+mk.l+mk.r,mall=inDeck('','mcq').length;
+ $('#dueN').textContent=t;$('#tTitle').textContent=t?`${pl(t,'card')} to review`:all?'All caught up for today':'No flashcards yet';
+ $('#tSplit').textContent=all?`${k.r} review · ${k.l} learning · ${k.n} new · ${all} cards in total`:'Add flashcards and MCQs from any project in “Add”, or try a few samples.';
+ $('#go').disabled=!t;$('#go').hidden=!all;$('#seed').hidden=!!C.size;
+ $('#tM').hidden=!mall;$('#tMt').textContent=mt2?`${pl(mt2,'MCQ')} due today`:`MCQs: all caught up`;
+ let s=0,d=Date.now();if(!META.days[dkey(d)])d-=DAY;while(META.days[dkey(d)]){s++;d-=DAY}
+ const td=META.days[dkey()]||0;$('#streak').textContent=(td?`${td} answered today. `:'')+(s?`${s}-day streak.`:'');
+ const f=[];for(let i=0;i<7;i++){const st=sod()+i*DAY,en=st+DAY;f.push(cards().filter(c=>c.state!=='new'&&c.due<en&&(i===0||c.due>=st)).length)}
+ const mx=Math.max(1,...f),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ $('#fc').innerHTML=f.map((v,i)=>`<div><b>${v}</b><span class="bars"><i style="height:${Math.round(v/mx*100)}%"></i></span>${i?dn[new Date(sod()+i*DAY+DAY/2).getDay()]:'Today'}</div>`).join('');
+}
+function tree(k){const set=new Set();deckNames(k).forEach(d=>{const p=d.split('::');for(let i=1;i<=p.length;i++)set.add(p.slice(0,i).join('::'))});return[...set].sort()}
+function rDecks(){const list=tree('fc');
+ $('#deckList').innerHTML=list.length?list.map(d=>{const p=d.split('::'),k=counts(d,'fc'),n=inDeck(d,'fc').length;
+  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${esc(p[p.length-1])}<small>${pl(n,'card')}</small></div><div class="ct"><span class="n">${k.n}</span><span class="l">${k.l}</span><span class="d">${k.r}</span></div><span><button class="btn sm p" data-st="${esc(d)}">Study</button> <button class="btn sm" data-dd="${esc(d)}" aria-label="Delete deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No flashcard decks yet.</p>'}
+function rMcq(){const all=inDeck('','mcq'),k=counts('','mcq'),a=accOf(all);
+ $('#mDue').textContent=k.n+k.l+k.r;$('#mAcc').textContent=a==null?'–':a+'%';$('#mTot').textContent=all.length;
+ $('#mGo').disabled=!(k.n+k.l+k.r);$('#mQz').disabled=!all.length;
+ const list=tree('mcq');
+ $('#mList').innerHTML=list.length?list.map(d=>{const p=d.split('::'),c=counts(d,'mcq'),cs=inDeck(d,'mcq'),ac=accOf(cs);
+  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${esc(p[p.length-1])}<small>${pl(cs.length,'question')}</small><span class="acc"><i><s style="width:${ac??0}%"></s></i>${ac==null?'not tried':ac+'% right'}</span></div><div class="ct"><span class="n">${c.n}</span><span class="l">${c.l}</span><span class="d">${c.r}</span></div><span><button class="btn sm p" data-mp="${esc(d)}">Practise</button> <button class="btn sm" data-mq="${esc(d)}">Quiz</button> <button class="btn sm" data-dm="${esc(d)}" aria-label="Delete MCQ deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No MCQs yet. Copy the MCQ prompt in “Add”, use it in any project, and paste the reply.</p>'}
+function rBrowse(){const sel=$('#qd'),cur=sel.value,k=$('#qk').value;sel.innerHTML='<option value="">All decks</option>'+deckNames(k).map(d=>`<option${d===cur?' selected':''}>${esc(d)}</option>`).join('');
+ const q=$('#q').value.trim().toLowerCase();let cs=inDeck(sel.value,k).filter(c=>!q||(c.front+' '+c.back+' '+c.tags+' '+(c.opts||[]).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
+ $('#bc').textContent=pl(cs.length,'item')+(cs.length>200?' · showing the newest 200':'');
+ $('#bl').innerHTML=cs.slice(0,200).map(c=>`<button class="br" data-id="${esc(c.id)}"><b>${esc(plain(c.front).slice(0,140))}${c.type==='cloze'?' <span>(cloze '+c.n+')</span>':isM(c)?' <span>(MCQ)</span>':''}</b><span>${esc(c.deck)} · ${c.state==='new'?'new':c.state==='learn'?'learning':'due '+new Date(c.due).toLocaleDateString(undefined,{day:'numeric',month:'short'})}${isM(c)&&(c.right||c.wrong)?` · ${c.right||0}/${(c.right||0)+(c.wrong||0)} right`:''}${c.lapses?' · '+pl(c.lapses,'lapse'):''}</span></button>`).join('')}
+
+function prev(){const ns=parse($('#paste').value,$('#pDeck').value),pv=$('#pv');$('#addP').disabled=!ns.length;
+ if(!$('#paste').value.trim()){pv.textContent='';return}
+ if(!ns.length){pv.textContent='Nothing found yet. Flashcards need Q: and A: lines (or C: with {{c1::…}}); MCQs need M:, options a) b) …, and Ans:.';return}
+ const by={};ns.forEach(n=>by[n.deck]=(by[n.deck]||0)+1);const cz=ns.filter(n=>n.type==='cloze').length,mq=ns.filter(n=>n.type==='mcq').length,fc=ns.length-mq;
+ pv.innerHTML=`<b style="color:var(--ink)">${[fc&&pl(fc,'flashcard'),mq&&pl(mq,'MCQ')].filter(Boolean).join(' + ')}</b>${cz?` (${cz} cloze)`:''} → ${Object.entries(by).map(([d,n])=>esc(d)+' ('+n+')').join(', ')}<ul>${ns.slice(0,4).map(n=>`<li>${n.type==='mcq'?'MCQ: ':''}${esc(plain(n.front).slice(0,110))}</li>`).join('')}</ul>`}
+
+const showStudy=()=>{for(const v of ROUTES)$('#v-'+v).hidden=true;$('#v-study').hidden=false;scrollTo(0,0)};
+function study(d,k='fc'){S={deck:d,kind:k,cur:null,rev:false,undo:null,done:0,right:0};showStudy();nextCard()}
+function quiz(d,n){const cs=inDeck(d,'mcq').map(c=>c.id);for(let i=cs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cs[i],cs[j]]=[cs[j],cs[i]]}
+ S={deck:d,kind:'mcq',quiz:cs.slice(0,n),qi:-1,cur:null,rev:false,done:0,right:0,undo:null};showStudy();nextCard()}
+function endStudy(){S=null;render()}
+function nextCard(){if(S.quiz){S.qi++;S.cur=C.get(S.quiz[S.qi])||null}else S.cur=pick(S.deck,S.cur&&S.cur.id,S.kind);S.orig=S.cur;S.rev=false;S.sel=null;draw()}
+function hdr(){if(S.quiz)return`<span>Question ${Math.min(S.qi+1,S.quiz.length)} of ${S.quiz.length}</span><span class="d">${S.right} right</span>`;const k=counts(S.deck,S.kind);return`<span class="n">${k.n}<small>new</small></span><span class="l">${k.l}<small>learning</small></span><span class="d">${k.r}<small>due</small></span>`}
+function draw(){const c=S.cur;$('#sCt').innerHTML=hdr();$('#sUndo').disabled=!S.undo;$('#sUndo').hidden=!!S.quiz;
+ if(!c){const pct=S.done?Math.round(S.right/S.done*100):0;
+  $('#sBody').innerHTML=S.quiz?`<div class="done"><h1>${S.right} / ${S.done}</h1><p class="mute">${pct}% right${S.deck?' in '+esc(S.deck):''}. Wrong answers count toward your accuracy; use Practise to drill them on schedule.</p><button class="btn p big" id="dBack">Back to MCQs</button></div>`
+  :`<div class="done"><h1>Done for now</h1><p class="mute">${pl(S.done,S.kind==='mcq'?'question':'card')} answered${S.kind==='mcq'&&S.done?` · ${pct}% right`:''}${S.deck?' in '+esc(S.deck):''}. Items still in learning come back in a few minutes.</p><button class="btn p big" id="dBack">Back</button></div>`;return}
+ const tag=`<span class="dk">${esc(c.deck)}${c.state==='new'&&!S.quiz?' · new':''}${c.tags?' · '+esc(c.tags):''}</span>`;
+ if(isM(c)){const a=S.sel!=null;
+  const opts=c.opts.map((o,i)=>{const cl=a?(i===c.ans?' ok':i===S.sel?' bad':''):'';const mk=a?(i===c.ans?'<em>✓ Correct</em>':i===S.sel?'<em>✗ Your answer</em>':''):'';return`<button class="opt${cl}" data-o="${i}"${a?' disabled':''}><span class="L">${LET[i].toUpperCase()}</span><span>${fmt(o)}</span>${mk}</button>`}).join('');
+  let btns='';
+  if(a){const right=S.sel===c.ans;
+   if(S.quiz)btns=`<div class="grades"><button class="rv g" data-n="1">Next<small>${right?'Right':'Wrong'}</small></button></div>`;
+   else if(!right)btns=`<div class="grades"><button class="rv a" data-g="1">Next<small>Comes back in ${ivlTxt(sched(c,1,Date.now()))}</small></button></div>`;
+   else{const gl=[2,3,4].map(g=>ivlTxt(sched(c,g,Date.now())));btns=`<div class="grades g3c">${['Hard','Good','Easy'].map((n,i)=>`<button data-g="${i+2}" class="${i===1?'g':''}">${n}<small>${gl[i]}</small></button>`).join('')}</div>`}}
+  $('#sBody').innerHTML=`<div class="fcard m">${tag}${fmt(c.front)}</div>${opts}${a&&c.back?`<div class="exp"><b>${S.sel===c.ans?'Correct':'Answer: '+LET[c.ans].toUpperCase()}</b>${fmt(c.back)}</div>`:''}${btns}`;return}
+ const gl=[1,2,3,4].map(g=>ivlTxt(sched(c,g,Date.now())));
+ $('#sBody').innerHTML=`<div class="fcard">${tag}${face(c,S.rev)}</div><div class="grades">${S.rev?['Again','Hard','Good','Easy'].map((n,i)=>`<button data-g="${i+1}" class="${['a','','g',''][i]}">${n}<small>${gl[i]}</small></button>`).join(''):'<button class="rv g" id="rv">Show answer</button>'}</div>`}
+const logDay=d=>{const k=dkey();META.days[k]=Math.max(0,(META.days[k]||0)+d);const ks=Object.keys(META.days).sort();while(ks.length>400)delete META.days[ks.shift()];saveMeta();return k};
+function choose(i){const c=S.cur;if(S.sel!=null)return;S.sel=i;const r=i===c.ans;S.cur={...c,right:(c.right||0)+(r?1:0),wrong:(c.wrong||0)+(r?0:1)};if(r)S.right++;S.done++;draw();
+ const ex=document.querySelector('.exp')||document.querySelector('.grades');ex&&ex.scrollIntoView({behavior:'smooth',block:'nearest'})}
+function answer(g){const o=S.orig,n=sched(S.cur,g,Date.now());put(n);const k=logDay(1);S.undo={card:o,k,mc:isM(o),r:isM(o)&&S.sel===o.ans};if(!isM(o))S.done++;nextCard()}
+function qNext(){put(S.cur);logDay(1);nextCard()}
+function undo(){const u=S.undo;if(!u)return;put(u.card);META.days[u.k]=Math.max(0,(META.days[u.k]||1)-1);saveMeta();S.cur=C.get(u.card.id);S.orig=S.cur;S.rev=false;S.sel=null;S.done=Math.max(0,S.done-1);if(u.r)S.right--;S.undo=null;draw()}
+
+function modal(h){$('#md').innerHTML=h;$('#modal').hidden=false;const f=$('#md').querySelector('input,textarea,button');f&&f.focus()}
+const closeM=()=>$('#modal').hidden=true;
+function confirmM(msg,yes,fn){modal(`<h2>${esc(msg)}</h2><p></p><button class="btn p" id="mY">${esc(yes)}</button> <button class="btn" id="mN">Cancel</button>`);$('#mY').onclick=()=>{closeM();fn()};$('#mN').onclick=closeM}
+function edit(id){const c=C.get(id);if(!c)return;const m=isM(c);
+ modal(`<h2>Edit ${m?'MCQ':'card'}</h2><label>${m?'Question':'Front'}<textarea id="eF" rows="4">${esc(c.front)}</textarea></label>${m?`<label>Options, one per line<textarea id="eO" rows="5">${esc(c.opts.join('\n'))}</textarea></label><label>Correct option<select id="eA">${c.opts.map((o,i)=>`<option value="${i}"${i===c.ans?' selected':''}>${LET[i].toUpperCase()}</option>`).join('')}</select></label>`:''}<label>${m?'Explanation':c.type==='cloze'?'Back (extra)':'Back'}<textarea id="eB" rows="4">${esc(c.back)}</textarea></label><div class="g2"><label>Deck<input id="eD" list="dlist" value="${esc(c.deck)}"></label><label>Tags<input id="eT" value="${esc(c.tags)}"></label></div><div class="acts"><button class="btn p" id="eS">Save</button><button class="btn" id="eR">Reset progress</button><button class="btn" id="eX" style="color:var(--eos)">Delete</button><button class="btn" id="eC">Cancel</button></div>`);
+ $('#eS').onclick=()=>{const f=$('#eF').value.trim();if(!f)return;const v={...c,front:f,back:$('#eB').value.trim(),deck:$('#eD').value.trim()||'Inbox',tags:$('#eT').value.trim()};
+  if(m){const o=$('#eO').value.split('\n').map(s=>s.trim()).filter(Boolean);if(o.length<2)return toast('An MCQ needs at least 2 options');v.opts=o;v.ans=Math.min(+$('#eA').value,o.length-1)}
+  put(v);closeM();render()};
+ $('#eR').onclick=()=>{put({...c,state:'new',due:0,ivl:0,ease:2.5,reps:0,lapses:0,step:0,intro:null,...(m?{right:0,wrong:0}:{})});closeM();toast('Progress reset');render()};
+ $('#eX').onclick=()=>confirmM(`Delete this ${m?'MCQ':'card'}?`,'Delete',()=>{del(id);render()});$('#eC').onclick=closeM}
+
+const SAMPLE=`# deck: Sample::Hemato-oncology
+Q: First-line treatment of low-risk acute promyelocytic leukaemia?
+A: ATRA + arsenic trioxide (no chemotherapy needed)
+
+C: The Philadelphia chromosome is {{c1::t(9;22)}}, producing the {{c2::BCR-ABL1}} fusion gene.
+
+Q: Four laboratory features of tumour lysis syndrome?
+A: ↑ potassium, ↑ phosphate, ↑ uric acid, ↓ calcium
+
+C: Auer rods are seen in {{c1::AML}}, most prominently in the {{c2::APL (M3)}} subtype.
+
+M: Which translocation is characteristic of acute promyelocytic leukaemia?
+a) t(9;22)
+b) t(15;17)
+c) t(8;21)
+d) t(14;18)
+Ans: b
+E: t(15;17) forms PML-RARA. t(9;22) is CML/Ph+ ALL, t(8;21) is AML with maturation (RUNX1-RUNX1T1), and t(14;18) is follicular lymphoma (BCL2).
+
+M: Rasburicase should be avoided in a patient with:
+a) Chronic kidney disease
+b) Hyperkalaemia
+c) G6PD deficiency
+d) Gout
+Ans: c
+E: Rasburicase generates hydrogen peroxide while breaking down uric acid, which causes haemolysis and methaemoglobinaemia in G6PD deficiency.
+
+M: The most common inherited bleeding disorder is:
+a) Haemophilia A
+b) von Willebrand disease
+c) Haemophilia B
+d) Glanzmann thrombasthenia
+Ans: b
+E: von Willebrand disease affects up to about 1% of people, though many are mildly affected; haemophilia A is the commonest severe inherited factor deficiency.`;
+
+addEventListener('hashchange',()=>{S=null;render()});
+$('#go').onclick=()=>study('','fc');$('#stAll').onclick=()=>study('','fc');
+$('#mGo').onclick=()=>study('','mcq');$('#mQz').onclick=()=>quiz('',+$('#mQn').value);
+$('#seed').onclick=()=>{addNotes(parse(SAMPLE));toast('Sample deck added: practice items, delete any time')};
+const delDeck=(d,k)=>{const cs=inDeck(d,k);confirmM(`Delete “${d}” and its ${pl(cs.length,k==='mcq'?'question':'card')}?`,'Delete deck',()=>{cs.forEach(c=>del(c.id));render()})};
+$('#deckList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.st!=null)study(b.dataset.st,'fc');if(b.dataset.dd!=null)delDeck(b.dataset.dd,'fc')};
+$('#mList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+ if(D.mp!=null){const k=counts(D.mp,'mcq');k.n+k.l+k.r?study(D.mp,'mcq'):toast('Nothing due in this deck. Try a quiz.')}
+ if(D.mq!=null)quiz(D.mq,+$('#mQn').value);if(D.dm!=null)delDeck(D.dm,'mcq')};
+$('#bl').onclick=e=>{const b=e.target.closest('[data-id]');b&&edit(b.dataset.id)};
+$('#q').oninput=rBrowse;$('#qd').onchange=rBrowse;$('#qk').onchange=rBrowse;
+$('#ptxt').textContent=PROMPT;$('#mtxt').textContent=MPROMPT;
+const copy=(t,b)=>navigator.clipboard.writeText(t).then(()=>toast('Prompt copied'),()=>{document.querySelector('#v-add details').open=true;toast('Copy it from the box below')});
+$('#cpP').onclick=()=>copy(PROMPT);$('#cpM').onclick=()=>copy(MPROMPT);
+let pt;$('#paste').oninput=()=>{clearTimeout(pt);pt=setTimeout(prev,200)};$('#pDeck').oninput=$('#paste').oninput;
+$('#addP').onclick=()=>{const ns=parse($('#paste').value,$('#pDeck').value);if(!ns.length)return;addNotes(ns);$('#paste').value='';prev()};
+$('#qAdd').onclick=()=>{const f=$('#qF').value.trim(),b=$('#qB').value.trim();if(!f)return toast('Add a front first');const z=/\{\{c\d+::/.test(f);if(!z&&!b)return toast('Add a back, or use {{c1::…}} for cloze');
+ addNotes([{type:z?'cloze':'basic',front:f,back:b,tags:$('#qT').value,deck:$('#qD').value||'Inbox'}]);$('#qF').value='';$('#qB').value='';$('#qF').focus()};
+$('#gtF').onclick=()=>{gType='fc';$('#gtF').setAttribute('aria-pressed','true');$('#gtM').setAttribute('aria-pressed','false')};
+$('#gtM').onclick=()=>{gType='mcq';$('#gtM').setAttribute('aria-pressed','true');$('#gtF').setAttribute('aria-pressed','false')};
+$('#sBack').onclick=endStudy;$('#sUndo').onclick=undo;
+$('#sBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='rv'){S.rev=true;draw()}else if(b.id==='dBack'){const r=S.kind==='mcq'?'mcq':'today';S=null;if(location.hash==='#'+r)render();else location.hash=r}
+ else if(b.dataset.o!=null)choose(+b.dataset.o);else if(b.dataset.n)qNext();else if(b.dataset.g)answer(+b.dataset.g)};
+addEventListener('keydown',e=>{if(!S||!S.cur||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!$('#modal').hidden)return;const c=S.cur,K=e.key.toLowerCase();
+ if(isM(c)){if(S.sel==null){const i=LET.indexOf(K)>=0&&K.length===1?LET.indexOf(K):'12345678'.indexOf(K);if(i>=0&&i<c.opts.length){e.preventDefault();choose(i)}}
+  else if(K==='enter'||K===' '){e.preventDefault();S.quiz?qNext():answer(S.sel===c.ans?3:1)}return}
+ if(!S.rev&&(K===' '||K==='enter')){e.preventDefault();S.rev=true;draw()}else if(S.rev&&K.length===1&&'1234'.includes(K))answer(+K)});
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+$('#migNo').onclick=()=>{migOff=true;render()};
+$('#migGo').onclick=()=>{const l=LOCAL.filter(c=>!C.has(c.id));l.forEach(put);w(()=>{try{localStorage.removeItem(LK)}catch(e){}LOCAL=[]});toast(`Moving ${pl(l.length,'item')}`);migOff=true;render()};
+$('#exp').onclick=async()=>{const seen=new Set(),rows=['#separator:tab','#html:true','#tags column:3','#deck column:4','#notetype column:5'],h=s=>fmt(s).replace(/\t/g,' ');
+ for(const c of cards()){if(seen.has(c.note))continue;seen.add(c.note);
+  if(isM(c)){rows.push([h(c.front)+'<br><br>'+c.opts.map((o,i)=>LET[i]+') '+h(o)).join('<br>'),'<b>'+LET[c.ans]+') '+h(c.opts[c.ans])+'</b>'+(c.back?'<br><br>'+h(c.back):''),c.tags.replace(/\t/g,' '),c.deck,'Basic'].join('\t'));continue}
+  rows.push([h(c.front),h(c.back),c.tags.replace(/\t/g,' '),c.deck,c.type==='cloze'?'Cloze':'Basic'].join('\t'))}
+ const txt=rows.join('\n');try{const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename:'recall-anki.txt',data:txt});toast('Saved. In Anki: File → Import')}
+ catch(e){modal(`<h2>Anki import text</h2><p class="mute">Copy this into a .txt file, then in Anki use File → Import.</p><textarea id="xT" rows="10" readonly></textarea><div class="acts"><button class="btn p" id="xC">Copy</button><button class="btn" id="xX">Close</button></div>`);$('#xT').value=txt;$('#xC').onclick=()=>navigator.clipboard.writeText(txt).then(()=>toast('Copied'),()=>{$('#xT').select()});$('#xX').onclick=closeM}};
+
+
+let packDone=false;
+function maybeImport(){if(packDone)return;packDone=true;const el=document.getElementById('pack-harrison');if(!el)return;
+ try{if(localStorage.getItem('recall-pack-harrison'))return}catch(e){}
+ const ns=parse(el.textContent);let total=0;ns.forEach(n=>{total+=n.type==='cloze'?new Set([...n.front.matchAll(/\{\{c(\d+)::/g)].map(x=>x[1])).size:1});
+ const have=cards().filter(c=>c.deck.startsWith('Harrison Respi::')).length;
+ if(have<total){addNotes(ns)}else{try{localStorage.setItem('recall-pack-harrison','1')}catch(e){}}}
+render();
+
+(async()=>{try{const sm=await claude.use('sample');if(!sm)return;$('#genB').hidden=false;
+ $('#gen').onclick=async()=>{const notes=$('#notes').value.trim();if(!notes)return toast('Paste some notes first');const b=$('#gen');b.disabled=true;$('#gS').textContent='Writing…';const n=$('#gN').value,dk=$('#gDeck').value.trim()||'Inbox',one=s=>String(s??'').replace(/\n+/g,' ').trim();
+  try{let txt;
+   if(gType==='mcq'){const r=await sm.json(`You write exam-style single-best-answer MCQs for a medicine postgraduate preparing for INICET / NEET SS and the PG viva. From the notes below, write about ${n} MCQs with 4 options each, using clinical vignettes where they fit. Only use facts in the notes. Each explanation says why the answer is right and the others wrong, briefly.
+Return JSON only: {"questions":[{"question":"...","options":["...","...","...","..."],"answer":0,"explanation":"...","tags":"space separated"}]} where answer is the 0-based index of the correct option.
+
+NOTES:
+${notes}`,{modelTier:'default'});
+    const qs=((r&&r.questions)||[]).filter(q=>q&&q.question&&Array.isArray(q.options)&&q.options.length>1&&q.options[+q.answer]!=null);
+    txt=`# deck: ${dk}\n`+qs.map(q=>`M: ${one(q.question)}\n${q.options.slice(0,8).map((o,i)=>LET[i]+') '+one(o)).join('\n')}\nAns: ${LET[+q.answer]}`+(q.explanation?'\nE: '+one(q.explanation):'')+(q.tags?'\nT: '+one(q.tags):'')).join('\n\n');
+    $('#gS').textContent=`${pl(qs.length,'MCQ')} written. Check them above, then Add.`}
+   else{const r=await sm.json(`You write high-yield Anki flashcards for a medicine postgraduate preparing for super-speciality entrance exams and the PG viva. From the notes below, write about ${n} cards. One fact per card, short answers. Use cloze for lists, criteria, classifications, doses and numbers. Only use facts in the notes.
+Return JSON only: {"cards":[{"type":"basic"|"cloze","front":"...","back":"...","tags":"space separated"}]}. For cloze, put {{c1::...}}, {{c2::...}} in front and an optional extra note in back.
+
+NOTES:
+${notes}`,{modelTier:'default'});
+    const list=((r&&r.cards)||[]).filter(c=>c&&c.front);
+    txt=`# deck: ${dk}\n`+list.map(c=>{const z=/\{\{c\d+::/.test(c.front);return (z?'C: ':'Q: ')+one(c.front)+(c.back?'\nA: '+one(c.back):'')+(c.tags?'\nT: '+one(c.tags):'')}).join('\n\n');
+    $('#gS').textContent=`${pl(list.length,'card')} written. Check them above, then Add.`}
+   $('#paste').value=($('#paste').value.trim()?$('#paste').value.trim()+'\n\n':'')+txt;prev();$('#paste').scrollIntoView({behavior:'smooth',block:'center'})}
+  catch(e){$('#gS').textContent=e&&e.code==='rate_limited'?'Busy right now, try again in a minute.':e&&e.code==='not_granted'?'Claude access was not allowed.':'Could not write them. Try again.'}
+  b.disabled=false}}catch(e){}})();
+
+(async()=>{try{const db=await claude.use('db');if(!db){$('#sync').textContent='Saved on this device';maybeImport();return}
+ const u=await claude.use('user');const id=u&&await u.id();if(!id)return;
+ col=db.collection('data/users/'+id);mdoc=db.collection('data/users/'+id+'/lists/meta').doc('m');$('#sync').textContent='Connecting…';
+ const tm=setTimeout(()=>{if(mode!=='cloud')$('#sync').textContent='Offline · this device'},10000);
+ col.onSnapshot(s=>{if(s.metadata&&s.metadata.fromCache&&!s.docs.length&&mode!=='cloud')return;clearTimeout(tm);
+  const m=new Map();s.docs.forEach(d=>{const v={...d.data()};v.id=d.id;if(v.front==null||GONE.has(d.id))return;const p=PEND.get(d.id);if(p&&(v.upd||0)<p&&C.has(d.id)){m.set(d.id,C.get(d.id));return}if(p&&(v.upd||0)>=p)PEND.delete(d.id);m.set(d.id,v)});
+  for(const [id,p] of PEND)if(!m.has(id)&&C.has(id))m.set(id,C.get(id));
+  for(const id of GONE)if(!s.docs.some(d=>d.id===id))GONE.delete(id);C=m;mode='cloud';$('#sync').textContent='Synced to your account';
+  if(S)$('#sCt').innerHTML=hdr();else render();if(!(s.metadata&&s.metadata.fromCache))maybeImport()},
+  ()=>{clearTimeout(tm);$('#sync').textContent='Sync error · this device'});
+ mdoc.onSnapshot(s=>{if(s.exists){const d=s.data();META={days:{...(d.days||{})},newPerDay:d.newPerDay??20,newMcq:d.newMcq??20}}render()},()=>{});
+}catch(e){}})();
+}
+</script>
+</body></html>
