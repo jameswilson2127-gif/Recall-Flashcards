@@ -1,6 +1,6 @@
 // Recall service worker: makes the app open offline.
 // Bump VERSION whenever app files change so phones pick up the update.
-const VERSION = 'recall-v3';
+const VERSION = 'recall-v4';
 const CORE = [
   './',
   './index.html',

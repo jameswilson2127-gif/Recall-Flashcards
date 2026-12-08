@@ -79,13 +79,20 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 <section id="v-today" class="view">
  <div id="ios" class="note" hidden><span>Install Recall: tap <b>Share</b> <span aria-hidden="true">⎋</span> then <b>Add to Home Screen</b>.</span><button class="btn sm" id="iosX">Got it</button></div>
  <div id="mig" class="note" hidden><span id="migT"></span><span><button class="btn sm p" id="migGo">Move them</button> <button class="btn sm" id="migNo">Not now</button></span></div>
+ <style>
+.rr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.rr .dn small{margin-top:2px}.rr .pg{display:block;height:5px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden;max-width:260px}.rr .pg s{display:block;height:100%;background:var(--hem)}
+.rr .kd{font-size:11px;font-weight:700;color:var(--eos);margin-left:6px;vertical-align:2px}
+.rr.ok .dn{color:var(--mute)}.rr.ok b.tick{color:var(--hem);font-size:14px;white-space:nowrap}
+</style>
  <div class="hero">
-  <div class="stack" aria-hidden="true"><div class="c3"></div><div class="c2"></div><div class="c1"><b id="dueN">0</b><small>due today</small></div></div>
-  <div class="hinfo"><h1 id="tTitle">No cards yet</h1><p id="tSplit" class="mute"></p>
-   <button class="btn p big" id="go">Start review</button> <button class="btn big" id="seed" hidden>Try sample cards</button>
+  <div class="stack" aria-hidden="true"><div class="c3"></div><div class="c2"></div><div class="c1"><b id="dueN">0</b><small>to revise today</small></div></div>
+  <div class="hinfo"><h1 id="tTitle">Daily revision</h1><p id="tSplit" class="mute"></p>
+   <button class="btn p big" id="go">Revise all</button> <button class="btn big" id="seed" hidden>Try sample cards</button>
    <p id="streak" class="mute"></p></div>
  </div>
- <div class="mline" id="tM" hidden><span id="tMt"></span><a class="btn sm p" href="#mcq" style="display:inline-flex;align-items:center;text-decoration:none">Go to MCQs</a></div>
+ <h2 class="sh" id="rlH">Decks to revise today</h2><div id="rl" class="dl" style="margin-top:0"></div>
+ <p class="mute" id="newHint" style="font-size:14px"></p>
  <h2 class="sh">Next 7 days</h2><div id="fc" class="fc"></div>
  <p class="mute" style="font-size:13px">Flashcards and MCQs together.</p>
 </section>
@@ -3813,6 +3820,11 @@ function sched(o,g,now){const c={...o};c.reps=(c.reps||0)+1;c.last=now;if(c.stat
  else{const st=Math.min(stageOf(o)+1,STAGES.length-1);c.stage=st;c.state='review';c.ivl=STAGES[st];c.due=dayAt(c.ivl)}
  return c}
 function ivlTxt(c){if(c.state==='review'){const d=c.ivl;return d<30?d+'d':d<365?(d/30).toFixed(1).replace('.0','')+'mo':(d/365).toFixed(1).replace('.0','')+'y'}const m=(c.due-Date.now())/MIN;return m<60?Math.max(1,Math.round(m))+'m':Math.round(m/60)+'h'}
+function revPool(d,k){return cards().filter(c=>(!d?true:c.deck===d)&&(!k||kindOf(c,k))&&isRev(c))}
+function pickRev(d,skip,k){const now=Date.now(),cs=revPool(d,k),by=(a,b)=>a.due-b.due,ok=a=>a.length>1?a.filter(c=>c.id!==skip):a;
+ let a=ok(cs.filter(c=>c.state==='learn'&&c.due<=now).sort(by));if(a[0])return a[0];
+ a=ok(cs.filter(c=>c.state==='review').sort(by));if(a[0])return a[0];
+ a=ok(cs.filter(c=>c.state==='learn').sort(by));return a[0]||null}
 function pick(d,skip,k){const now=Date.now(),e=eod(),cs=inDeck(d,k),by=(a,b)=>a.due-b.due;
  const ok=a=>a.length>1?a.filter(c=>c.id!==skip):a;
  let a=ok(cs.filter(c=>c.state==='learn'&&c.due<=now).sort(by));if(a[0])return a[0];
@@ -3863,11 +3875,24 @@ function render(){if(S)return;const r=route();
  $('#dlist').innerHTML=deckNames().map(d=>`<option value="${esc(d)}">`).join('');
  ({today:rToday,decks:rDecks,mcq:rMcq,add:prev,browse:rBrowse})[r]();
  const lc=LOCAL.filter(c=>!C.has(c.id)).length;$('#mig').hidden=!(mode==='cloud'&&lc&&!migOff);$('#migT').textContent=`${pl(lc,'item')} saved only on this device. Move them to your account so they sync?`}
+const isRev=c=>(c.state==='review'&&c.due<=eod())||(c.state==='learn'&&(c.revDay===dkey()||(!!c.intro&&c.intro!==dkey())));
+function revRows(){const t=dkey(),m=new Map();
+ for(const c of cards()){const r=isRev(c),d=c.revDay===t&&!r;if(!r&&!d)continue;const k=(isM(c)?'mcq':'fc')+'|'+c.deck;
+  if(!m.has(k))m.set(k,{deck:c.deck,kind:isM(c)?'mcq':'fc',left:0,done:0,st:[]});const o=m.get(k);
+  if(r){o.left++;if(c.state==='review')o.st.push(stageOf(c))}else{o.done++;o.st2=(o.st2||[]).concat(Math.max(1,stageOf(c)-1))}}
+ return[...m.values()].sort((a,b)=>(!a.left)-(!b.left)||a.deck.localeCompare(b.deck))}
+function roundTxt(o){const a=o.left?o.st:(o.st2||[]);if(!a.length)return'Relearning';const lo=Math.min(...a),hi=Math.max(...a);return lo===hi?`Revision ${lo} of 8`:`Revisions ${lo}–${hi} of 8`}
 function rToday(){const k=counts('','fc'),t=k.n+k.l+k.r,all=inDeck('','fc').length,mk=counts('','mcq'),mt2=mk.n+mk.l+mk.r,mall=inDeck('','mcq').length;
- $('#dueN').textContent=t;$('#tTitle').textContent=t?`${pl(t,'card')} to review`:all?'All caught up for today':'No flashcards yet';
- $('#tSplit').textContent=all?`${k.r} review · ${k.l} learning · ${k.n} new · ${all} cards in total`:'Add flashcards and MCQs from any project in “Add”, or try a few samples.';
- $('#go').disabled=!t;$('#go').hidden=!all;$('#seed').hidden=!!C.size;
- $('#tM').hidden=!mall;$('#tMt').textContent=mt2?`${pl(mt2,'MCQ')} due today`:`MCQs: all caught up`;
+ const rows=revRows(),left=rows.reduce((a,o)=>a+o.left,0),done=rows.reduce((a,o)=>a+o.done,0),nd=rows.filter(o=>o.left).length,nw=cards().filter(c=>c.state==='new').length;
+ $('#dueN').textContent=left;
+ $('#tTitle').textContent=!C.size?'No cards yet':left?'Daily revision':done?'Revision done for today':'Nothing to revise today';
+ $('#tSplit').textContent=!C.size?'Add flashcards and MCQs from any project in “Add”, or try a few samples.':left?`${pl(left,'card')} across ${pl(nd,'deck')}`+(done?` · ${done} revised today`:''):done?`${pl(done,'card')} revised today. Well done.`:(()=>{const nx=cards().filter(c=>c.state==='review').sort((a,b)=>a.due-b.due)[0];return nx?'Next revision: '+new Date(nx.due).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}):'Cards you learn today come back for revision tomorrow.'})();
+ $('#go').disabled=!left;$('#go').hidden=!C.size;$('#seed').hidden=!!C.size;
+ $('#rlH').hidden=!rows.length;
+ $('#rl').innerHTML=rows.map((o,i)=>{const tot=o.left+o.done,p=Math.round(o.done/tot*100),parts=o.deck.split('::'),name=parts.pop();
+  return `<div class="rr${o.left?'':' ok'}"><div class="dn">${esc(name)}${o.kind==='mcq'?'<span class="kd">MCQ</span>':''}<small>${parts.length?esc(parts.join(' › '))+' · ':''}${roundTxt(o)} · ${o.done} of ${tot} revised today</small><span class="pg"><s style="width:${p}%"></s></span></div>${o.left?`<button class="btn sm p" data-rv="${i}">Revise ${o.left}</button>`:'<b class="tick">✓ Done</b>'}</div>`}).join('');
+ $('#rl').onclick=e=>{const b=e.target.closest('[data-rv]');if(b){const o=rows[+b.dataset.rv];study(o.deck,o.kind,'rev')}};
+ $('#newHint').textContent=nw?`${pl(nw,'card')} not learned yet. They stay out of Daily revision; open a deck in Flashcards or MCQs to learn them.`:'';
  let s=0,d=Date.now();if(!META.days[dkey(d)])d-=DAY;while(META.days[dkey(d)]){s++;d-=DAY}
  const td=META.days[dkey()]||0;$('#streak').textContent=(td?`${td} answered today. `:'')+(s?`${s}-day streak.`:'');
  const f=[];for(let i=0;i<7;i++){const st=sod()+i*DAY,en=st+DAY;f.push(cards().filter(c=>c.state!=='new'&&c.due<en&&(i===0||c.due>=st)).length)}
@@ -3896,13 +3921,14 @@ function prev(){const ns=parse($('#paste').value,$('#pDeck').value),pv=$('#pv');
  pv.innerHTML=`<b style="color:var(--ink)">${[fc&&pl(fc,'flashcard'),mq&&pl(mq,'MCQ')].filter(Boolean).join(' + ')}</b>${cz?` (${cz} cloze)`:''} → ${Object.entries(by).map(([d,n])=>esc(d)+' ('+n+')').join(', ')}<ul>${ns.slice(0,4).map(n=>`<li>${n.type==='mcq'?'MCQ: ':''}${esc(plain(n.front).slice(0,110))}</li>`).join('')}</ul>`}
 
 const showStudy=()=>{for(const v of ROUTES)$('#v-'+v).hidden=true;$('#v-study').hidden=false;scrollTo(0,0)};
-function study(d,k='fc'){S={deck:d,kind:k,cur:null,rev:false,undo:null,done:0,right:0};showStudy();nextCard()}
+function study(d,k='fc',mode){S={deck:d,kind:k,mode,cur:null,rev:false,undo:null,done:0,right:0};showStudy();nextCard()}
 function quiz(d,n){const cs=inDeck(d,'mcq').map(c=>c.id);for(let i=cs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cs[i],cs[j]]=[cs[j],cs[i]]}
  S={deck:d,kind:'mcq',quiz:cs.slice(0,n),qi:-1,cur:null,rev:false,done:0,right:0,undo:null};showStudy();nextCard()}
 function endStudy(){S=null;render()}
-function nextCard(){if(S.quiz){S.qi++;S.cur=C.get(S.quiz[S.qi])||null}else S.cur=pick(S.deck,S.cur&&S.cur.id,S.kind);S.orig=S.cur;S.rev=false;S.sel=null;draw()}
-function hdr(){if(S.quiz)return`<span>Question ${Math.min(S.qi+1,S.quiz.length)} of ${S.quiz.length}</span><span class="d">${S.right} right</span>`;const k=counts(S.deck,S.kind);return`<span class="n">${k.n}<small>new</small></span><span class="l">${k.l}<small>learning</small></span><span class="d">${k.r}<small>due</small></span>`}
+function nextCard(){if(S.quiz){S.qi++;S.cur=C.get(S.quiz[S.qi])||null}else S.cur=S.mode==='rev'?pickRev(S.deck,S.cur&&S.cur.id,S.kind):pick(S.deck,S.cur&&S.cur.id,S.kind);S.orig=S.cur;S.rev=false;S.sel=null;draw()}
+function hdr(){if(S.mode==='rev'){const l=revPool(S.deck,S.kind).length;return`<span class="d">${l}<small>left</small></span><span class="n">${S.done}<small>revised</small></span>`}if(S.quiz)return`<span>Question ${Math.min(S.qi+1,S.quiz.length)} of ${S.quiz.length}</span><span class="d">${S.right} right</span>`;const k=counts(S.deck,S.kind);return`<span class="n">${k.n}<small>new</small></span><span class="l">${k.l}<small>learning</small></span><span class="d">${k.r}<small>due</small></span>`}
 function draw(){const c=S.cur;$('#sCt').innerHTML=hdr();$('#sUndo').disabled=!S.undo;$('#sUndo').hidden=!!S.quiz;
+ if(!c&&S.mode==='rev'){$('#sBody').innerHTML=`<div class="done"><h1>Revision complete</h1><p class="mute">${pl(S.done,'answer')}${S.deck?' in '+esc(S.deck):''}. These cards are now scheduled for their next revision day.</p><button class="btn p big" id="dBack">Back to Daily revision</button></div>`;return}
  if(!c){const pct=S.done?Math.round(S.right/S.done*100):0;
   $('#sBody').innerHTML=S.quiz?`<div class="done"><h1>${S.right} / ${S.done}</h1><p class="mute">${pct}% right${S.deck?' in '+esc(S.deck):''}. Wrong answers count toward your accuracy; use Practise to drill them on schedule.</p><button class="btn p big" id="dBack">Back to MCQs</button></div>`
   :`<div class="done"><h1>Done for now</h1><p class="mute">${pl(S.done,S.kind==='mcq'?'question':'card')} answered${S.kind==='mcq'&&S.done?` · ${pct}% right`:''}${S.deck?' in '+esc(S.deck):''}. Items still in learning come back in a few minutes.</p><button class="btn p big" id="dBack">Back</button></div>`;return}
@@ -3919,7 +3945,7 @@ function draw(){const c=S.cur;$('#sCt').innerHTML=hdr();$('#sUndo').disabled=!S.
 const logDay=d=>{const k=dkey();META.days[k]=Math.max(0,(META.days[k]||0)+d);const ks=Object.keys(META.days).sort();while(ks.length>400)delete META.days[ks.shift()];saveMeta();return k};
 function choose(i){const c=S.cur;if(S.sel!=null)return;S.sel=i;const r=i===c.ans;S.cur={...c,right:(c.right||0)+(r?1:0),wrong:(c.wrong||0)+(r?0:1)};if(r)S.right++;S.done++;draw();
  const ex=document.querySelector('.exp')||document.querySelector('.grades');ex&&ex.scrollIntoView({behavior:'smooth',block:'nearest'})}
-function answer(g){const o=S.orig,n=sched(S.cur,g,Date.now());put(n);const k=logDay(1);S.undo={card:o,k,mc:isM(o),r:isM(o)&&S.sel===o.ans};if(!isM(o))S.done++;nextCard()}
+function answer(g){const o=S.orig,n=sched(S.cur,g,Date.now());if(isRev(o))n.revDay=dkey();put(n);const k=logDay(1);S.undo={card:o,k,mc:isM(o),r:isM(o)&&S.sel===o.ans};if(!isM(o))S.done++;nextCard()}
 function qNext(){put(S.cur);logDay(1);nextCard()}
 function undo(){const u=S.undo;if(!u)return;put(u.card);META.days[u.k]=Math.max(0,(META.days[u.k]||1)-1);saveMeta();S.cur=C.get(u.card.id);S.orig=S.cur;S.rev=false;S.sel=null;S.done=Math.max(0,S.done-1);if(u.r)S.right--;S.undo=null;draw()}
 
@@ -3970,7 +3996,7 @@ Ans: b
 E: von Willebrand disease affects up to about 1% of people, though many are mildly affected; haemophilia A is the commonest severe inherited factor deficiency.`;
 
 addEventListener('hashchange',()=>{S=null;render()});
-$('#go').onclick=()=>study('','fc');$('#stAll').onclick=()=>study('','fc');
+$('#go').onclick=()=>study('',null,'rev');$('#stAll').onclick=()=>study('','fc');
 $('#mGo').onclick=()=>study('','mcq');$('#mQz').onclick=()=>quiz('',+$('#mQn').value);
 $('#seed').onclick=()=>{addNotes(parse(SAMPLE));toast('Sample deck added: practice items, delete any time')};
 const delDeck=(d,k)=>{const cs=inDeck(d,k);confirmM(`Delete “${d}” and its ${pl(cs.length,k==='mcq'?'question':'card')}?`,'Delete deck',()=>{cs.forEach(c=>del(c.id));render()})};
@@ -3991,7 +4017,7 @@ $('#gtF').onclick=()=>{gType='fc';$('#gtF').setAttribute('aria-pressed','true');
 $('#gtM').onclick=()=>{gType='mcq';$('#gtM').setAttribute('aria-pressed','true');$('#gtF').setAttribute('aria-pressed','false')};
 $('#sBack').onclick=endStudy;$('#sUndo').onclick=undo;
 $('#sBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='rv'){S.rev=true;draw()}else if(b.id==='dBack'){const r=S.kind==='mcq'?'mcq':'today';S=null;if(location.hash==='#'+r)render();else location.hash=r}
+ if(b.id==='rv'){S.rev=true;draw()}else if(b.id==='dBack'){const r=S.mode==='rev'?'today':S.kind==='mcq'?'mcq':'today';S=null;if(location.hash==='#'+r)render();else location.hash=r}
  else if(b.dataset.o!=null)choose(+b.dataset.o);else if(b.dataset.n)qNext();else if(b.dataset.g!=null)answer(+b.dataset.g)};
 addEventListener('keydown',e=>{if(!S||!S.cur||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!$('#modal').hidden)return;const c=S.cur,K=e.key.toLowerCase();
  if(isM(c)){if(S.sel==null){const i=LET.indexOf(K)>=0&&K.length===1?LET.indexOf(K):'12345678'.indexOf(K);if(i>=0&&i<c.opts.length){e.preventDefault();choose(i)}}
