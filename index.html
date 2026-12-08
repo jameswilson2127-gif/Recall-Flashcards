@@ -182,7 +182,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px;margin-top:8px}
 .opt em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;white-space:nowrap}
 .exp{margin-top:16px;padding:16px;border-radius:14px;background:var(--soft);font-size:16px}.exp b{display:block;margin-bottom:4px}
 .grades{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 28%)}
-.grades.g3c{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grades.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .grades button{min-height:62px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 .grades small{font-weight:500;color:var(--mute);font-size:13px}
 .grades .a{color:var(--eos)}.grades .g{background:var(--hem);color:var(--on);border-color:transparent}.grades .g small{color:inherit;opacity:.8}
@@ -3795,20 +3795,12 @@ function counts(d,k){const cs=inDeck(d,k),e=eod();let n=0,l=0,r=0;for(const c of
 const accOf=cs=>{let r=0,t=0;cs.forEach(c=>{r+=c.right||0;t+=(c.right||0)+(c.wrong||0)});return t?Math.round(r/t*100):null};
 
 const dayAt=n=>sod()+n*DAY;
-function grad(c,ivl){c.state='review';c.ivl=Math.max(1,Math.round(ivl));c.step=0;c.due=dayAt(c.ivl)}
-function sched(o,g,now){const c={...o};c.ease=c.ease||2.5;c.reps=(c.reps||0)+1;c.last=now;
- if(c.state==='new'){c.state='learn';c.step=0;c.intro=dkey(now)}
- if(c.state==='learn'){
-  if(g===1){c.step=0;c.due=now+STEPS[0]*MIN}
-  else if(g===2){c.due=now+(c.step===0?6:STEPS[c.step])*MIN}
-  else if(g===3){if(c.step+1<STEPS.length){c.step++;c.due=now+STEPS[c.step]*MIN}else grad(c,c.ivl||1)}
-  else grad(c,Math.max(4,(c.ivl||0)+1))
- }else{const e=c.ease,late=Math.max(0,(now-c.due)/DAY),i=c.ivl||1;
-  if(g===1){c.lapses=(c.lapses||0)+1;c.ease=Math.max(1.3,e-.2);c.ivl=Math.max(1,Math.round(i*.5));c.state='learn';c.step=0;c.due=now+STEPS[1]*MIN}
-  else if(g===2){c.ease=Math.max(1.3,e-.15);grad(c,Math.max(i+1,i*1.2))}
-  else if(g===3)grad(c,Math.max(i+1,(i+late/2)*e));
-  else{c.ease=e+.15;grad(c,Math.max(i+2,(i+late)*e*1.3))}
- }return c}
+const STAGES=[0,1,3,7,16,35,70,140,280];
+const stageOf=c=>{if(c.stage!=null)return c.stage;if(c.state!=='review')return 0;let s=1;for(let i=1;i<STAGES.length;i++)if(STAGES[i]<=(c.ivl||1))s=i;return s};
+function sched(o,g,now){const c={...o};c.reps=(c.reps||0)+1;c.last=now;if(c.state==='new')c.intro=dkey(now);
+ if(!g){c.stage=0;c.state='learn';c.due=now+MIN;if(o.state==='review')c.lapses=(c.lapses||0)+1}
+ else{const st=Math.min(stageOf(o)+1,STAGES.length-1);c.stage=st;c.state='review';c.ivl=STAGES[st];c.due=dayAt(c.ivl)}
+ return c}
 function ivlTxt(c){if(c.state==='review'){const d=c.ivl;return d<30?d+'d':d<365?(d/30).toFixed(1).replace('.0','')+'mo':(d/365).toFixed(1).replace('.0','')+'y'}const m=(c.due-Date.now())/MIN;return m<60?Math.max(1,Math.round(m))+'m':Math.round(m/60)+'h'}
 function pick(d,skip,k){const now=Date.now(),e=eod(),cs=inDeck(d,k),by=(a,b)=>a.due-b.due;
  const ok=a=>a.length>1?a.filter(c=>c.id!==skip):a;
@@ -3884,7 +3876,7 @@ function rMcq(){const all=inDeck('','mcq'),k=counts('','mcq'),a=accOf(all);
 function rBrowse(){const sel=$('#qd'),cur=sel.value,k=$('#qk').value;sel.innerHTML='<option value="">All decks</option>'+deckNames(k).map(d=>`<option${d===cur?' selected':''}>${esc(d)}</option>`).join('');
  const q=$('#q').value.trim().toLowerCase();let cs=inDeck(sel.value,k).filter(c=>!q||(c.front+' '+c.back+' '+c.tags+' '+(c.opts||[]).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
  $('#bc').textContent=pl(cs.length,'item')+(cs.length>200?' · showing the newest 200':'');
- $('#bl').innerHTML=cs.slice(0,200).map(c=>`<button class="br" data-id="${esc(c.id)}"><b>${esc(plain(c.front).slice(0,140))}${c.type==='cloze'?' <span>(cloze '+c.n+')</span>':isM(c)?' <span>(MCQ)</span>':''}</b><span>${esc(c.deck)} · ${c.state==='new'?'new':c.state==='learn'?'learning':'due '+new Date(c.due).toLocaleDateString(undefined,{day:'numeric',month:'short'})}${isM(c)&&(c.right||c.wrong)?` · ${c.right||0}/${(c.right||0)+(c.wrong||0)} right`:''}${c.lapses?' · '+pl(c.lapses,'lapse'):''}</span></button>`).join('')}
+ $('#bl').innerHTML=cs.slice(0,200).map(c=>`<button class="br" data-id="${esc(c.id)}"><b>${esc(plain(c.front).slice(0,140))}${c.type==='cloze'?' <span>(cloze '+c.n+')</span>':isM(c)?' <span>(MCQ)</span>':''}</b><span>${esc(c.deck)} · ${c.state==='new'?'new':c.state==='learn'?'learning':'revision '+stageOf(c)+' of 8 · due '+new Date(c.due).toLocaleDateString(undefined,{day:'numeric',month:'short'})}${isM(c)&&(c.right||c.wrong)?` · ${c.right||0}/${(c.right||0)+(c.wrong||0)} right`:''}${c.lapses?' · '+pl(c.lapses,'lapse'):''}</span></button>`).join('')}
 
 function prev(){const ns=parse($('#paste').value,$('#pDeck').value),pv=$('#pv');$('#addP').disabled=!ns.length;
  if(!$('#paste').value.trim()){pv.textContent='';return}
@@ -3903,17 +3895,16 @@ function draw(){const c=S.cur;$('#sCt').innerHTML=hdr();$('#sUndo').disabled=!S.
  if(!c){const pct=S.done?Math.round(S.right/S.done*100):0;
   $('#sBody').innerHTML=S.quiz?`<div class="done"><h1>${S.right} / ${S.done}</h1><p class="mute">${pct}% right${S.deck?' in '+esc(S.deck):''}. Wrong answers count toward your accuracy; use Practise to drill them on schedule.</p><button class="btn p big" id="dBack">Back to MCQs</button></div>`
   :`<div class="done"><h1>Done for now</h1><p class="mute">${pl(S.done,S.kind==='mcq'?'question':'card')} answered${S.kind==='mcq'&&S.done?` · ${pct}% right`:''}${S.deck?' in '+esc(S.deck):''}. Items still in learning come back in a few minutes.</p><button class="btn p big" id="dBack">Back</button></div>`;return}
- const tag=`<span class="dk">${esc(c.deck)}${c.state==='new'&&!S.quiz?' · new':''}${c.tags?' · '+esc(c.tags):''}</span>`;
+ const tag=`<span class="dk">${esc(c.deck)}${S.quiz?'':c.state==='new'?' · new':c.state==='review'?' · revision '+(stageOf(c)+1)+' of 8':' · relearning'}${c.tags?' · '+esc(c.tags):''}</span>`;
  if(isM(c)){const a=S.sel!=null;
   const opts=c.opts.map((o,i)=>{const cl=a?(i===c.ans?' ok':i===S.sel?' bad':''):'';const mk=a?(i===c.ans?'<em>✓ Correct</em>':i===S.sel?'<em>✗ Your answer</em>':''):'';return`<button class="opt${cl}" data-o="${i}"${a?' disabled':''}><span class="L">${LET[i].toUpperCase()}</span><span>${fmt(o)}</span>${mk}</button>`}).join('');
   let btns='';
   if(a){const right=S.sel===c.ans;
    if(S.quiz)btns=`<div class="grades"><button class="rv g" data-n="1">Next<small>${right?'Right':'Wrong'}</small></button></div>`;
-   else if(!right)btns=`<div class="grades"><button class="rv a" data-g="1">Next<small>Comes back in ${ivlTxt(sched(c,1,Date.now()))}</small></button></div>`;
-   else{const gl=[2,3,4].map(g=>ivlTxt(sched(c,g,Date.now())));btns=`<div class="grades g3c">${['Hard','Good','Easy'].map((n,i)=>`<button data-g="${i+2}" class="${i===1?'g':''}">${n}<small>${gl[i]}</small></button>`).join('')}</div>`}}
+   else btns=`<div class="grades"><button class="rv ${right?'g':'a'}" data-g="${right?1:0}">Next<small>${right?'Next revision in '+ivlTxt(sched(c,1,Date.now())):'Comes back in '+ivlTxt(sched(c,0,Date.now()))}</small></button></div>`}
   $('#sBody').innerHTML=`<div class="fcard m">${tag}${fmt(c.front)}</div>${opts}${a&&c.back?`<div class="exp"><b>${S.sel===c.ans?'Correct':'Answer: '+LET[c.ans].toUpperCase()}</b>${fmt(c.back)}</div>`:''}${btns}`;return}
- const gl=[1,2,3,4].map(g=>ivlTxt(sched(c,g,Date.now())));
- $('#sBody').innerHTML=`<div class="fcard">${tag}${face(c,S.rev)}</div><div class="grades">${S.rev?['Again','Hard','Good','Easy'].map((n,i)=>`<button data-g="${i+1}" class="${['a','','g',''][i]}">${n}<small>${gl[i]}</small></button>`).join(''):'<button class="rv g" id="rv">Show answer</button>'}</div>`}
+ const gl=[0,1].map(g=>ivlTxt(sched(c,g,Date.now())));
+ $('#sBody').innerHTML=`<div class="fcard">${tag}${face(c,S.rev)}</div><div class="grades two">${S.rev?`<button data-g="0" class="a">✗ Wrong<small>again in ${gl[0]}</small></button><button data-g="1" class="g">✓ Correct<small>next revision ${gl[1]}</small></button>`:'<button class="rv g" id="rv">Show answer</button>'}</div>`}
 const logDay=d=>{const k=dkey();META.days[k]=Math.max(0,(META.days[k]||0)+d);const ks=Object.keys(META.days).sort();while(ks.length>400)delete META.days[ks.shift()];saveMeta();return k};
 function choose(i){const c=S.cur;if(S.sel!=null)return;S.sel=i;const r=i===c.ans;S.cur={...c,right:(c.right||0)+(r?1:0),wrong:(c.wrong||0)+(r?0:1)};if(r)S.right++;S.done++;draw();
  const ex=document.querySelector('.exp')||document.querySelector('.grades');ex&&ex.scrollIntoView({behavior:'smooth',block:'nearest'})}
@@ -3990,11 +3981,11 @@ $('#gtM').onclick=()=>{gType='mcq';$('#gtM').setAttribute('aria-pressed','true')
 $('#sBack').onclick=endStudy;$('#sUndo').onclick=undo;
 $('#sBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='rv'){S.rev=true;draw()}else if(b.id==='dBack'){const r=S.kind==='mcq'?'mcq':'today';S=null;if(location.hash==='#'+r)render();else location.hash=r}
- else if(b.dataset.o!=null)choose(+b.dataset.o);else if(b.dataset.n)qNext();else if(b.dataset.g)answer(+b.dataset.g)};
+ else if(b.dataset.o!=null)choose(+b.dataset.o);else if(b.dataset.n)qNext();else if(b.dataset.g!=null)answer(+b.dataset.g)};
 addEventListener('keydown',e=>{if(!S||!S.cur||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||!$('#modal').hidden)return;const c=S.cur,K=e.key.toLowerCase();
  if(isM(c)){if(S.sel==null){const i=LET.indexOf(K)>=0&&K.length===1?LET.indexOf(K):'12345678'.indexOf(K);if(i>=0&&i<c.opts.length){e.preventDefault();choose(i)}}
-  else if(K==='enter'||K===' '){e.preventDefault();S.quiz?qNext():answer(S.sel===c.ans?3:1)}return}
- if(!S.rev&&(K===' '||K==='enter')){e.preventDefault();S.rev=true;draw()}else if(S.rev&&K.length===1&&'1234'.includes(K))answer(+K)});
+  else if(K==='enter'||K===' '){e.preventDefault();S.quiz?qNext():answer(S.sel===c.ans?1:0)}return}
+ if(!S.rev&&(K===' '||K==='enter')){e.preventDefault();S.rev=true;draw()}else if(S.rev&&(K==='1'||K==='2'))answer(K==='2'?1:0)});
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 $('#migNo').onclick=()=>{migOff=true;render()};
 $('#migGo').onclick=()=>{const l=LOCAL.filter(c=>!C.has(c.id));l.forEach(put);w(()=>{try{localStorage.removeItem(LK)}catch(e){}LOCAL=[]});toast(`Moving ${pl(l.length,'item')}`);migOff=true;render()};

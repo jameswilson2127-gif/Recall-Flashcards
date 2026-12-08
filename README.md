@@ -4,7 +4,7 @@ Anki-style flashcards and MCQs with spaced repetition, built for revising during
 
 ## Features
 
-- **Flashcards**: basic and cloze (`{{c1::…}}`) cards, Again / Hard / Good / Easy grading, a whole deck in one sitting
+- **Flashcards**: basic and cloze (`{{c1::…}}`) cards, Wrong / Correct grading on an Ebbinghaus-style revision ladder (1, 3, 7, 16, 35, 70, 140, 280 days; a wrong answer restarts the ladder), a whole deck in one sitting
 - **MCQs**: spaced-repetition practice, random quick quizzes with scores, accuracy per deck
 - **Import from any Claude project**: copy the flashcard or MCQ prompt, use it in a project, and paste the reply
 - **Make from notes**: Claude writes cards or MCQs from pasted notes (only inside Claude)
