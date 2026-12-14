@@ -105,6 +105,10 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
 .ct .n{color:var(--hem)}.ct .l{color:var(--eos)}.ct .d{font-weight:700}
 .legend{font-size:13px;margin-top:20px}
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.tg{flex:none;width:32px;height:32px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--mute);display:inline-grid;place-items:center;margin-right:4px;vertical-align:middle}
+.tg:hover{background:var(--soft)}.tg svg{transition:transform .15s}.tg[aria-expanded=true] svg{transform:rotate(90deg)}
+.tgs{display:inline-block;width:36px}.dn .nm{display:flex;align-items:center}.dn .nm+small,.dn .nm+small+.acc{padding-left:36px}
+.rg{font-weight:700}
 @media(max-width:520px){.dr{grid-template-columns:minmax(0,1fr) auto}.dr>span:last-child{grid-column:1/-1}}
 </style>
 <section id="v-decks" class="view" hidden>
@@ -3820,7 +3824,7 @@ function sched(o,g,now){const c={...o};c.reps=(c.reps||0)+1;c.last=now;if(c.stat
  else{const st=Math.min(stageOf(o)+1,STAGES.length-1);c.stage=st;c.state='review';c.ivl=STAGES[st];c.due=dayAt(c.ivl)}
  return c}
 function ivlTxt(c){if(c.state==='review'){const d=c.ivl;return d<30?d+'d':d<365?(d/30).toFixed(1).replace('.0','')+'mo':(d/365).toFixed(1).replace('.0','')+'y'}const m=(c.due-Date.now())/MIN;return m<60?Math.max(1,Math.round(m))+'m':Math.round(m/60)+'h'}
-function revPool(d,k){return cards().filter(c=>(!d?true:c.deck===d)&&(!k||kindOf(c,k))&&isRev(c))}
+function revPool(d,k){return cards().filter(c=>(!d||c.deck===d||c.deck.startsWith(d+'::'))&&(!k||kindOf(c,k))&&isRev(c))}
 function pickRev(d,skip,k){const now=Date.now(),cs=revPool(d,k),by=(a,b)=>a.due-b.due,ok=a=>a.length>1?a.filter(c=>c.id!==skip):a;
  let a=ok(cs.filter(c=>c.state==='learn'&&c.due<=now).sort(by));if(a[0])return a[0];
  a=ok(cs.filter(c=>c.state==='review').sort(by));if(a[0])return a[0];
@@ -3889,9 +3893,14 @@ function rToday(){const k=counts('','fc'),t=k.n+k.l+k.r,all=inDeck('','fc').leng
  $('#tSplit').textContent=!C.size?'Add flashcards and MCQs from any project in “Add”, or try a few samples.':left?`${pl(left,'card')} across ${pl(nd,'deck')}`+(done?` · ${done} revised today`:''):done?`${pl(done,'card')} revised today. Well done.`:(()=>{const nx=cards().filter(c=>c.state==='review').sort((a,b)=>a.due-b.due)[0];return nx?'Next revision: '+new Date(nx.due).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}):'Cards you learn today come back for revision tomorrow.'})();
  $('#go').disabled=!left;$('#go').hidden=!C.size;$('#seed').hidden=!!C.size;
  $('#rlH').hidden=!rows.length;
- $('#rl').innerHTML=rows.map((o,i)=>{const tot=o.left+o.done,p=Math.round(o.done/tot*100),parts=o.deck.split('::'),name=parts.pop();
-  return `<div class="rr${o.left?'':' ok'}"><div class="dn">${esc(name)}${o.kind==='mcq'?'<span class="kd">MCQ</span>':''}<small>${parts.length?esc(parts.join(' › '))+' · ':''}${roundTxt(o)} · ${o.done} of ${tot} revised today</small><span class="pg"><s style="width:${p}%"></s></span></div>${o.left?`<button class="btn sm p" data-rv="${i}">Revise ${o.left}</button>`:'<b class="tick">✓ Done</b>'}</div>`}).join('');
- $('#rl').onclick=e=>{const b=e.target.closest('[data-rv]');if(b){const o=rows[+b.dataset.rv];study(o.deck,o.kind,'rev')}};
+ const groups=new Map();rows.forEach((o,i)=>{o.i=i;const p=o.deck.split('::'),g=p.length>1?o.kind+'|'+p[0]:null;const key=g||('solo|'+i);if(!groups.has(key))groups.set(key,{g,top:p[0],kind:o.kind,rows:[]});groups.get(key).rows.push(o)});
+ const row=(o,inGroup)=>{const tot=o.left+o.done,p=Math.round(o.done/tot*100),parts=o.deck.split('::'),name=parts.pop(),sub=inGroup?parts.slice(1):parts;
+  return `<div class="rr${o.left?'':' ok'}"${inGroup?' style="padding-left:36px"':''}><div class="dn">${esc(name)}${o.kind==='mcq'?'<span class="kd">MCQ</span>':''}<small>${sub.length?esc(sub.join(' › '))+' · ':''}${roundTxt(o)} · ${o.done} of ${tot} revised today</small><span class="pg"><s style="width:${p}%"></s></span></div>${o.left?`<button class="btn sm p" data-rv="${o.i}">Revise ${o.left}</button>`:'<b class="tick">✓ Done</b>'}</div>`};
+ $('#rl').innerHTML=[...groups.values()].map(G=>{if(!G.g)return row(G.rows[0],false);
+  const key='rev|'+G.g,op=OPEN.has(key),l=G.rows.reduce((a,o)=>a+o.left,0),dn=G.rows.reduce((a,o)=>a+o.done,0),tot=l+dn,pc=Math.round(dn/tot*100),nd=G.rows.filter(o=>o.left).length;
+  return `<div class="rr${l?'':' ok'}"><div class="dn"><span class="nm"><button class="tg" data-tg="${esc(key)}" aria-expanded="${op}" aria-label="${op?'Collapse':'Expand'} ${esc(G.top)}">${CHEV}</button><span class="rg">${esc(G.top)}</span>${G.kind==='mcq'?'<span class="kd">MCQ</span>':''}</span><small style="padding-left:36px">${l?pl(nd,'deck')+' to revise · ':''}${dn} of ${tot} cards revised today</small><span class="pg" style="margin-left:36px"><s style="width:${pc}%"></s></span></div>${l?`<button class="btn sm p" data-rg="${esc(G.kind+'|'+G.top)}">Revise ${l}</button>`:'<b class="tick">✓ Done</b>'}</div>`+(op?G.rows.map(o=>row(o,true)).join(''):'')}).join('');
+ $('#rl').onclick=e=>{if(toggleOpen(e))return;const b=e.target.closest('[data-rv]');if(b){const o=rows[+b.dataset.rv];study(o.deck,o.kind,'rev');return}
+  const g=e.target.closest('[data-rg]');if(g){const [k,...d]=g.dataset.rg.split('|');study(d.join('|'),k,'rev')}};
  $('#newHint').textContent=nw?`${pl(nw,'card')} not learned yet. They stay out of Daily revision; open a deck in Flashcards or MCQs to learn them.`:'';
  let s=0,d=Date.now();if(!META.days[dkey(d)])d-=DAY;while(META.days[dkey(d)]){s++;d-=DAY}
  const td=META.days[dkey()]||0;$('#streak').textContent=(td?`${td} answered today. `:'')+(s?`${s}-day streak.`:'');
@@ -3899,16 +3908,23 @@ function rToday(){const k=counts('','fc'),t=k.n+k.l+k.r,all=inDeck('','fc').leng
  const mx=Math.max(1,...f),dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
  $('#fc').innerHTML=f.map((v,i)=>`<div><b>${v}</b><span class="bars"><i style="height:${Math.round(v/mx*100)}%"></i></span>${i?dn[new Date(sod()+i*DAY+DAY/2).getDay()]:'Today'}</div>`).join('');
 }
+const CHEV='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let OPEN=new Set();try{OPEN=new Set(JSON.parse(localStorage.getItem('recall-open')||'[]'))}catch(e){}
+const saveOpen=()=>{try{localStorage.setItem('recall-open',JSON.stringify([...OPEN]))}catch(e){}};
+const visible=(d,k,list)=>{const p=d.split('::');for(let i=1;i<p.length;i++)if(!OPEN.has(k+'|'+p.slice(0,i).join('::')))return false;return true};
+const hasKids=(d,list)=>list.some(x=>x.startsWith(d+'::'));
+const nameCell=(d,k,list,label)=>{const kid=hasKids(d,list),key=k+'|'+d;return `<span class="nm">${kid?`<button class="tg" data-tg="${esc(key)}" aria-expanded="${OPEN.has(key)}" aria-label="${OPEN.has(key)?'Collapse':'Expand'} ${esc(label)}">${CHEV}</button>`:'<span class="tgs"></span>'}<span>${esc(label)}</span></span>`};
+function toggleOpen(e){const b=e.target.closest('[data-tg]');if(!b)return false;const k=b.dataset.tg;OPEN.has(k)?OPEN.delete(k):OPEN.add(k);saveOpen();render();return true}
 function tree(k){const set=new Set();deckNames(k).forEach(d=>{const p=d.split('::');for(let i=1;i<=p.length;i++)set.add(p.slice(0,i).join('::'))});return[...set].sort()}
 function rDecks(){const list=tree('fc');
- $('#deckList').innerHTML=list.length?list.map(d=>{const p=d.split('::'),k=counts(d,'fc'),n=inDeck(d,'fc').length;
-  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${esc(p[p.length-1])}<small>${pl(n,'card')}</small></div><div class="ct"><span class="n">${k.n}</span><span class="l">${k.l}</span><span class="d">${k.r}</span></div><span><button class="btn sm p" data-st="${esc(d)}">Study</button> <button class="btn sm" data-dd="${esc(d)}" aria-label="Delete deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No flashcard decks yet.</p>'}
+ $('#deckList').innerHTML=list.length?list.filter(d=>visible(d,'fc',list)).map(d=>{const p=d.split('::'),k=counts(d,'fc'),n=inDeck(d,'fc').length;
+  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${nameCell(d,'fc',list,p[p.length-1])}<small>${pl(n,'card')}</small></div><div class="ct"><span class="n">${k.n}</span><span class="l">${k.l}</span><span class="d">${k.r}</span></div><span><button class="btn sm p" data-st="${esc(d)}">Study</button> <button class="btn sm" data-dd="${esc(d)}" aria-label="Delete deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No flashcard decks yet.</p>'}
 function rMcq(){const all=inDeck('','mcq'),k=counts('','mcq'),a=accOf(all);
  $('#mDue').textContent=k.n+k.l+k.r;$('#mAcc').textContent=a==null?'–':a+'%';$('#mTot').textContent=all.length;
  $('#mGo').disabled=!(k.n+k.l+k.r);$('#mQz').disabled=!all.length;
  const list=tree('mcq');
- $('#mList').innerHTML=list.length?list.map(d=>{const p=d.split('::'),c=counts(d,'mcq'),cs=inDeck(d,'mcq'),ac=accOf(cs);
-  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${esc(p[p.length-1])}<small>${pl(cs.length,'question')}</small><span class="acc"><i><s style="width:${ac??0}%"></s></i>${ac==null?'not tried':ac+'% right'}</span></div><div class="ct"><span class="n">${c.n}</span><span class="l">${c.l}</span><span class="d">${c.r}</span></div><span><button class="btn sm p" data-mp="${esc(d)}">Practise</button> <button class="btn sm" data-mq="${esc(d)}">Quiz</button> <button class="btn sm" data-dm="${esc(d)}" aria-label="Delete MCQ deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No MCQs yet. Copy the MCQ prompt in “Add”, use it in any project, and paste the reply.</p>'}
+ $('#mList').innerHTML=list.length?list.filter(d=>visible(d,'mcq',list)).map(d=>{const p=d.split('::'),c=counts(d,'mcq'),cs=inDeck(d,'mcq'),ac=accOf(cs);
+  return `<div class="dr" style="padding-left:${(p.length-1)*18}px"><div class="dn">${nameCell(d,'mcq',list,p[p.length-1])}<small>${pl(cs.length,'question')}</small><span class="acc"><i><s style="width:${ac??0}%"></s></i>${ac==null?'not tried':ac+'% right'}</span></div><div class="ct"><span class="n">${c.n}</span><span class="l">${c.l}</span><span class="d">${c.r}</span></div><span><button class="btn sm p" data-mp="${esc(d)}">Practise</button> <button class="btn sm" data-mq="${esc(d)}">Quiz</button> <button class="btn sm" data-dm="${esc(d)}" aria-label="Delete MCQ deck">✕</button></span></div>`}).join(''):'<p class="mute" style="padding:16px 0">No MCQs yet. Copy the MCQ prompt in “Add”, use it in any project, and paste the reply.</p>'}
 function rBrowse(){const sel=$('#qd'),cur=sel.value,k=$('#qk').value;sel.innerHTML='<option value="">All decks</option>'+deckNames(k).map(d=>`<option${d===cur?' selected':''}>${esc(d)}</option>`).join('');
  const q=$('#q').value.trim().toLowerCase();let cs=inDeck(sel.value,k).filter(c=>!q||(c.front+' '+c.back+' '+c.tags+' '+(c.opts||[]).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
  $('#bc').textContent=pl(cs.length,'item')+(cs.length>200?' · showing the newest 200':'');
@@ -4000,8 +4016,8 @@ $('#go').onclick=()=>study('',null,'rev');$('#stAll').onclick=()=>study('','fc')
 $('#mGo').onclick=()=>study('','mcq');$('#mQz').onclick=()=>quiz('',+$('#mQn').value);
 $('#seed').onclick=()=>{addNotes(parse(SAMPLE));toast('Sample deck added: practice items, delete any time')};
 const delDeck=(d,k)=>{const cs=inDeck(d,k);confirmM(`Delete “${d}” and its ${pl(cs.length,k==='mcq'?'question':'card')}?`,'Delete deck',()=>{cs.forEach(c=>del(c.id));render()})};
-$('#deckList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.st!=null)study(b.dataset.st,'fc');if(b.dataset.dd!=null)delDeck(b.dataset.dd,'fc')};
-$('#mList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
+$('#deckList').onclick=e=>{if(toggleOpen(e))return;const b=e.target.closest('button');if(!b)return;if(b.dataset.st!=null)study(b.dataset.st,'fc');if(b.dataset.dd!=null)delDeck(b.dataset.dd,'fc')};
+$('#mList').onclick=e=>{if(toggleOpen(e))return;const b=e.target.closest('button');if(!b)return;const D=b.dataset;
  if(D.mp!=null){const k=counts(D.mp,'mcq');k.n+k.l+k.r?study(D.mp,'mcq'):toast('Nothing due in this deck. Try a quiz.')}
  if(D.mq!=null)quiz(D.mq,+$('#mQn').value);if(D.dm!=null)delDeck(D.dm,'mcq')};
 $('#bl').onclick=e=>{const b=e.target.closest('[data-id]');b&&edit(b.dataset.id)};
