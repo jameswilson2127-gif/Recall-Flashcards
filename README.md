@@ -10,7 +10,7 @@ Anki-style flashcards and MCQs with spaced repetition, built for revising during
 - **Make from notes**: Claude writes cards or MCQs from pasted notes (only inside Claude)
 - Decks and sub-decks (`Subject::Topic`), a card browser and editor, a 7-day forecast and a streak
 - **Export to Anki** as a tab-separated import file
-- Built-in Harrison Respiratory pack (chapters 284–299)
+- Built-in Harrison packs: Respiratory (chapters 284–299) and Rheumatology (28 chapters)
 
 ## Card format
 
